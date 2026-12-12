@@ -1,0 +1,126 @@
+//! The species presets (`.agents/CLADE_PLAN.md` 6.4): the five species the same-map forest
+//! lacks. Heights are the reference variants'; the rest is each species' botany stated as
+//! parameters. Colours are linear and not yet calibrated against the reference stations (6.2).
+
+use crate::{Colonised, Envelope, Foliage, Growth, Species, Whorled};
+
+/// A preset by name and its variant seeds (A, B, C).
+pub struct Preset {
+    pub species: Species,
+    pub seeds: [u64; 3],
+}
+
+pub fn spruce() -> Species {
+    Species {
+        name: "picea_abies",
+        height: 28.8,
+        crown_base: 0.08,
+        crown_radius: 3.0,
+        envelope: Envelope::Cone,
+        growth: Growth::Whorled(Whorled { whorl_spacing: 0.55, branches_per_whorl: (4, 6), branch_angle: 82.0, droop: 0.55, tip_upturn: 0.35, branchlet_spacing: 0.15, branchlet_share: 0.45, branchlet_hang: 0.9, irregularity: 0.2 }),
+        trunk_radius: 0.28,
+        tip_radius: 0.005,
+        twig_length: (0.18, 0.3),
+        twig_spacing: 0.035,
+        foliage: Foliage::Needles { per_metre: 440.0, length: (0.015, 0.025), width: 0.0013, angle: 55.0, brush: 1.0 },
+        leaf_area_index: 3.0,
+        bark_color: [0.10, 0.06, 0.045],
+        leaf_color: [0.025, 0.045, 0.02],
+        flower_color: [0.0; 3],
+        twig_prototypes: 8,
+    }
+}
+
+pub fn pine() -> Species {
+    Species {
+        name: "pinus_sylvestris",
+        height: 14.6,
+        crown_base: 0.6,
+        crown_radius: 3.0,
+        envelope: Envelope::Umbrella,
+        growth: Growth::Whorled(Whorled { whorl_spacing: 0.7, branches_per_whorl: (3, 5), branch_angle: 64.0, droop: 0.25, tip_upturn: 0.3, branchlet_spacing: 0.22, branchlet_share: 0.5, branchlet_hang: 0.1, irregularity: 0.3 }),
+        trunk_radius: 0.2,
+        tip_radius: 0.006,
+        twig_length: (0.15, 0.25),
+        twig_spacing: 0.04,
+        foliage: Foliage::Needles { per_metre: 880.0, length: (0.04, 0.07), width: 0.0015, angle: 38.0, brush: 0.55 },
+        leaf_area_index: 2.2,
+        bark_color: [0.28, 0.12, 0.06],
+        leaf_color: [0.035, 0.06, 0.04],
+        flower_color: [0.0; 3],
+        twig_prototypes: 6,
+    }
+}
+
+pub fn oak() -> Species {
+    Species {
+        name: "quercus_robur",
+        height: 17.8,
+        crown_base: 0.3,
+        crown_radius: 6.5,
+        envelope: Envelope::Dome,
+        growth: Growth::Colonised(Colonised { attractors: 2600, step: 0.35, influence: 8.0, kill: 2.0, gravity: 0.05, phototropism: 0.05, stems: 1 }),
+        trunk_radius: 0.38,
+        tip_radius: 0.006,
+        twig_length: (0.2, 0.35),
+        twig_spacing: 0.05,
+        foliage: Foliage::Leaves { per_twig: (6, 9), length: (0.08, 0.13), width: 0.32, lobes: 4.5, rhombic: false, petiole: 0.01, tip_cluster: 0.8 },
+        leaf_area_index: 4.0,
+        bark_color: [0.11, 0.10, 0.09],
+        leaf_color: [0.04, 0.08, 0.02],
+        flower_color: [0.0; 3],
+        twig_prototypes: 10,
+    }
+}
+
+pub fn birch() -> Species {
+    Species {
+        name: "betula_pendula",
+        height: 15.6,
+        crown_base: 0.35,
+        crown_radius: 3.2,
+        envelope: Envelope::Ovoid,
+        growth: Growth::Colonised(Colonised { attractors: 4000, step: 0.25, influence: 8.0, kill: 2.0, gravity: 0.22, phototropism: 0.12, stems: 1 }),
+        trunk_radius: 0.18,
+        tip_radius: 0.004,
+        twig_length: (0.3, 0.6),
+        twig_spacing: 0.04,
+        foliage: Foliage::Leaves { per_twig: (8, 14), length: (0.035, 0.065), width: 0.3, lobes: 0.0, rhombic: true, petiole: 0.02, tip_cluster: 0.1 },
+        leaf_area_index: 3.0,
+        bark_color: [0.50, 0.50, 0.47],
+        leaf_color: [0.06, 0.11, 0.03],
+        flower_color: [0.0; 3],
+        twig_prototypes: 10,
+    }
+}
+
+pub fn heather() -> Species {
+    Species {
+        name: "calluna_vulgaris",
+        height: 0.61,
+        crown_base: 0.0,
+        crown_radius: 0.45,
+        envelope: Envelope::Mound,
+        growth: Growth::Colonised(Colonised { attractors: 1400, step: 0.025, influence: 6.0, kill: 1.5, gravity: 0.0, phototropism: 0.2, stems: 14 }),
+        trunk_radius: 0.008,
+        tip_radius: 0.0012,
+        twig_length: (0.05, 0.12),
+        twig_spacing: 0.008,
+        foliage: Foliage::Scales { per_metre: 600.0, length: 0.003, flower_share: 0.5 },
+        leaf_area_index: 2.5,
+        bark_color: [0.05, 0.035, 0.025],
+        leaf_color: [0.03, 0.05, 0.025],
+        flower_color: [0.32, 0.10, 0.28],
+        twig_prototypes: 8,
+    }
+}
+
+/// Every preset, in the plan's order, each with its three variant seeds.
+pub const PRESETS: [fn() -> Species; 5] = [spruce, pine, oak, birch, heather];
+
+pub fn preset(name: &str) -> Option<Preset> {
+    PRESETS.iter().map(|f| f()).find(|s| s.name == name).map(|species| {
+        let base = crate::fnv(species.name);
+        Preset { species, seeds: [base ^ 0xA, base ^ 0xB, base ^ 0xC] }
+    })
+}
