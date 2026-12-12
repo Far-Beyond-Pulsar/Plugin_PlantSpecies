@@ -1,0 +1,9 @@
+[package]
+name = "plant_species_gen"
+version = "0.1.0"
+edition = "2021"
+description = "Plant species generator (editor only): deterministic CPU growth of trees and shrubs (whorled conifers, space-colonised broadleaves, dwarf shrubs) into the Clade instanced source"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+helio-clade-format = { path = "../../meshes/plant/format" }
