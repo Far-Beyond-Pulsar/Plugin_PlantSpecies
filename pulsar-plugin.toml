@@ -4,7 +4,7 @@
 # (`pulsar_plugins::installed!`).
 id = "pulsar.plant_species"
 name = "Plant Species"
-description = "Generates Clade plant sources (.plantsrc) from species presets"
+description = "Generates plants from species presets: a Clade plant source (.plantsrc) and the mesh placed in a level"
 enabled_by_default = true
 # The plant source format and the Clade cook's still rasteriser are the meshes'.
 requires = [

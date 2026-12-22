@@ -409,6 +409,71 @@ fn grow_colonised(sp: &Species, c: &Colonised, reach_scale: f32, rng: &mut Rng) 
     (segs, attach)
 }
 
+/// The cosine of the sharpest turn one tube takes (60 degrees). Past it the ring between two segments
+/// folds triangles inward, so the branch starts a new tube there.
+const SHARPEST_TURN: f32 = 0.5;
+
+/// The skeleton's mesh: the segments joined into tubes, every end closed but the stems' bases on the
+/// ground (`.agents/CLADE_PLAN.md` 6.3, a manifold skeleton).
+fn skeleton(segs: &[Seg]) -> SourceMesh {
+    struct Run {
+        sides: u32,
+        points: Vec<(V3, f32)>,
+        dir: V3,
+    }
+    // Points within 10 micrometres are one.
+    let key = |p: V3| p.map(|v| (v * 1e5).round() as i32);
+    let starts: std::collections::HashSet<[i32; 3]> = segs.iter().map(|s| key(s.a)).collect();
+    let mut seen: std::collections::HashSet<([i32; 3], [i32; 3])> = std::collections::HashSet::new();
+    let mut open: std::collections::HashMap<[i32; 3], usize> = std::collections::HashMap::new();
+    let mut runs: Vec<Run> = Vec::new();
+    for s in segs {
+        // Space colonisation grows the same node again while the same attractors pull: one tube is
+        // enough (two in one place share every edge).
+        if !seen.insert((key(s.a), key(s.b))) {
+            continue;
+        }
+        let dir = norm(sub(s.b, s.a));
+        let sides = sides_for(s.ra);
+        // A segment that starts where an earlier one ends, with that end's radius and side count,
+        // continues its tube (the first such segment: a fork's other children start tubes of their own).
+        let continued = open.remove(&key(s.a)).filter(|&i| {
+            let run = &runs[i];
+            let radius = run.points[run.points.len() - 1].1;
+            run.sides == sides && (radius - s.ra).abs() <= 1e-6 * s.ra.max(1e-6) && dot(run.dir, dir) >= SHARPEST_TURN
+        });
+        let i = continued.unwrap_or_else(|| {
+            runs.push(Run { sides, points: vec![(s.a, s.ra)], dir });
+            runs.len() - 1
+        });
+        runs[i].points.push((s.b, s.rb));
+        runs[i].dir = dir;
+        open.entry(key(s.b)).or_insert(i);
+    }
+    let mut mesh = MeshBuilder::default();
+    for run in &runs {
+        let (base, end) = (run.points[0].0, run.points[run.points.len() - 1].0);
+        let first = norm(sub(run.points[1].0, base));
+        // Stems stand on the ground (y exactly 0) and are open there; a run nothing starts from is a tip.
+        mesh.tube(&run.points, perpendicular(first), run.sides, base[1] != 0.0, !starts.contains(&key(end)), BARK);
+    }
+    mesh.mesh
+}
+
+/// A twig's transform, kept above the ground: one that would reach below it grows upward instead,
+/// and is raised by whatever still shows below. `points` are the twig's vertices in its own space,
+/// `reach` the furthest of them from its origin.
+fn rest_on_ground(at: V3, dir: V3, roll: f32, size: f32, points: &[V3], reach: f32) -> Affine {
+    let grown = frame(at, dir, roll, size);
+    let lowest = |m: &Affine| points.iter().map(|&p| apply(m, p)[1]).fold(f32::MAX, f32::min);
+    if at[1] - reach * size >= 0.0 || lowest(&grown) >= 0.0 {
+        return grown;
+    }
+    let mut raised = frame(at, [dir[0], dir[1].abs(), dir[2]], roll, size);
+    raised[1][3] -= lowest(&raised).min(0.0);
+    raised
+}
+
 /// The leaf outline (half-width over length at `t`).
 fn leaf_outline(lobes: f32, rhombic: bool) -> impl Fn(f32) -> f32 {
     move |t: f32| {
@@ -461,11 +526,9 @@ fn twig_prototypes(sp: &Species, rng: &mut Rng, meshes: &mut Vec<SourceMesh>) ->
             let bend = rng.range(-0.25, 0.25);
             let stem_pts: Vec<V3> = (0..=4).map(|s| { let t = s as f32 / 4.0; [bend * length * t * t * 0.3, length * t, 0.0] }).collect();
             let r0 = sp.tip_radius.min(0.004);
-            // One connected tube: each segment starts on the previous one's end ring.
-            let mut ring = stem.ring(stem_pts[0], r0, norm(sub(stem_pts[1], stem_pts[0])), [1.0, 0.0, 0.0], 3, 0.0);
-            for s in 0..4 {
-                ring = stem.extend(&ring, stem_pts[s + 1], r0 * (0.8 - s as f32 * 0.2), BARK);
-            }
+            // One closed tube to a point.
+            let points: Vec<(V3, f32)> = stem_pts.iter().enumerate().map(|(s, &p)| (p, r0 * (1.0 - s as f32 * 0.2))).collect();
+            stem.tube(&points, [1.0, 0.0, 0.0], 3, true, true, BARK);
             meshes.push(stem.mesh);
             let mut pieces = vec![Piece { mesh: meshes.len() as u32 - 1, transform: IDENTITY }];
             let stem_at = |t: f32| [bend * length * t * t * 0.3, length * t, 0.0];
@@ -540,29 +603,21 @@ pub fn generate(sp: &Species, seed: u64) -> PlantSource {
     if matches!(sp.foliage, Foliage::Scales { .. }) {
         materials.push(SourceMaterial { name: format!("{}_flower", sp.name), role: MaterialRole::Foliage, albedo: String::new(), base_color: sp.flower_color, alpha_cutoff: None, two_sided: true });
     }
-    // The skeleton.
-    // A segment that starts where an earlier one ends, with that end's radius and side count,
-    // continues its tube (the first such segment: a fork's other children start tubes of their own),
-    // so a branch is one connected surface rather than a run of separate open cones.
-    let mut skel = MeshBuilder::default();
-    let key = |p: V3| p.map(f32::to_bits);
-    let mut open: std::collections::HashMap<[u32; 3], Ring> = std::collections::HashMap::new();
-    for s in &segs {
-        let d = norm(sub(s.b, s.a));
-        let sides = sides_for(s.ra);
-        let start = match open.remove(&key(s.a)) {
-            Some(r) if r.sides == sides && (r.radius - s.ra).abs() <= 1e-6 * s.ra.max(1e-6) => r,
-            _ => skel.ring(s.a, s.ra, d, perpendicular(d), sides, 0.0),
-        };
-        let end = skel.extend(&start, s.b, s.rb, BARK);
-        open.entry(key(s.b)).or_insert(end);
-    }
-    let mut meshes = vec![skel.mesh];
+    let mut meshes = vec![skeleton(&segs)];
     let twigs = twig_prototypes(sp, &mut rng, &mut meshes);
     let mut prototypes = vec![Prototype { pieces: vec![Piece { mesh: 0, transform: IDENTITY }] }];
     let first_twig = prototypes.len() as u32;
     let twig_area: Vec<f32> = twigs.iter().map(|(p, _)| p.pieces.iter().map(|pc| { let m = &meshes[pc.mesh as usize]; let s = max_scale(&pc.transform); (area(m, LEAF) + area(m, FLOWER)) * s * s }).sum()).collect();
     prototypes.extend(twigs.iter().map(|(p, _)| p.clone()));
+    // Each twig's vertices in its own space, and the furthest from its origin.
+    let twig_points: Vec<(Vec<V3>, f32)> = twigs
+        .iter()
+        .map(|(p, _)| {
+            let points: Vec<V3> = p.pieces.iter().flat_map(|pc| meshes[pc.mesh as usize].vertices.iter().map(move |v| apply(&pc.transform, v.position))).collect();
+            let reach = points.iter().map(|&p| len(p)).fold(0.0, f32::max);
+            (points, reach)
+        })
+        .collect();
     // Every attachment a twig, then thinned in a fixed order to the leaf area index.
     let mut candidates: Vec<(u64, Placement, f32)> = attach
         .iter()
@@ -570,7 +625,9 @@ pub fn generate(sp: &Species, seed: u64) -> PlantSource {
             let k = (rng.next_u64() % twigs.len() as u64) as u32;
             let s = a.size * rng.range(0.9, 1.1);
             let order = rng.next_u64();
-            (order, Placement { prototype: first_twig + k, transform: frame(a.at, a.dir, rng.range(0.0, std::f32::consts::TAU), s) }, twig_area[k as usize] * s * s)
+            let (points, reach) = &twig_points[k as usize];
+            let transform = rest_on_ground(a.at, a.dir, rng.range(0.0, std::f32::consts::TAU), s, points, *reach);
+            (order, Placement { prototype: first_twig + k, transform }, twig_area[k as usize] * s * s)
         })
         .collect();
     candidates.sort_by_key(|c| c.0);

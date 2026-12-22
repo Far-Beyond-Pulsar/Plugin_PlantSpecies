@@ -1,11 +1,12 @@
 //! The species panel of `pulsar.plant_species` (`.agents/CLADE_PLAN.md`, section 6.2): the presets of
 //! `plant_species_gen`, their main parameters as reflected properties, a picture of the plant they give and a
-//! button that saves it as a plant source (`.plantsrc`) in the project, where the Clade cook picks it up.
+//! button that saves it in the project: a plant source (`.plantsrc`), where the Clade cook picks it up, and beside it
+//! a `.mesh` of the whole plant, which is what is placed in a level.
 //!
 //! The picture is taken with the Clade cook's CPU rasteriser (`helio_clade_build::raster`), the one behind the
 //! Clade editor's whole-tree pictures. The Clade editor's own live viewport is not reachable from here (it is
-//! private to `clade_editor` and draws a stored plant that has a `.mesh` beside it), so a saved plant is opened
-//! there with "Open in Clade editor".
+//! private to `clade_editor` and draws a stored plant that has a `.mesh` beside it, as a saved one does), so a saved
+//! plant is opened there with "Open in Clade editor".
 //!
 //! This crate registers nothing: the plugin's root registers [`open`], [`is_open`] and [`init`] as an editor tool.
 //! Every generation, picture and write is an editor task.

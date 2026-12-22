@@ -14,6 +14,7 @@ use rust_i18n::t;
 use ui_common::in_task::InTask as _;
 
 use crate::components::{SpeciesPanel, species_label};
+use crate::utils::mesh::MAX_MESH_TRIANGLES;
 use crate::utils::params::SpeciesParams;
 use crate::utils::preview;
 use crate::utils::save::{self, PathProblem, Saved};
@@ -236,14 +237,14 @@ pub fn save(panel: &mut SpeciesPanel, cx: &mut Context<SpeciesPanel>) {
         TaskDescription::new(
             t!("PlantSpecies.Task.Save", name = name.trim()).to_string(),
             TASKS,
-            TaskDuration::Short,
+            TaskDuration::Long,
         ),
         move |ctx| {
             let generated = reuse.unwrap_or_else(|| {
                 ctx.set_phase("Growing the plant");
                 Arc::new(Generated::new(wanted))
             });
-            ctx.set_phase("Writing the plant source");
+            ctx.set_phase("Writing the plant source and its mesh");
             save::write(&generated.source, &path, replace)
                 .inspect_err(|why| tracing::error!("plant species: {}: {why}", path.display()))
         },
@@ -255,6 +256,15 @@ pub fn save(panel: &mut SpeciesPanel, cx: &mut Context<SpeciesPanel>) {
                     Status::Saved(path)
                 }
                 Ok(Saved::Exists(path)) => Status::Exists(path),
+                Ok(Saved::TooLarge(triangles)) => Status::Failed(
+                    t!(
+                        "PlantSpecies.Save.TooLarge",
+                        value = format!("{:.1}", triangles as f64 / 1e6),
+                        limit = MAX_MESH_TRIANGLES / 1_000_000
+                    )
+                    .to_string()
+                    .into(),
+                ),
                 Err(why) => {
                     Status::Failed(t!("PlantSpecies.Save.Failed", why = why).to_string().into())
                 }
