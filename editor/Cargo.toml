@@ -8,6 +8,9 @@ description = "Plant species (pulsar.plant_species): the species panel. Pick a p
 [dependencies]
 # The generator, the source file it writes, and the rasteriser behind the Clade editor's still pictures.
 plant_species_gen = { workspace = true }
+# The mesh beside a saved plant, written as an import writes one.
+meshes_component = { workspace = true }
+helio-mesh-api = { workspace = true }
 helio-clade-format = { workspace = true }
 helio-clade-build = { workspace = true }
 image = { workspace = true }
