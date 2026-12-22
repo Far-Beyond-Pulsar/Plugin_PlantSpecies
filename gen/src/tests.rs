@@ -242,3 +242,36 @@ fn cooked_triangle_count_is_within_its_budget() {
         cooked.encode().unwrap();
     }
 }
+
+/// Every foliage mesh of every preset has levels of four triangles or fewer that keep most of its
+/// area, so no level has to be grown far to stand for it, and no simplified level covers much more
+/// than the mesh. A needle of one or two triangles has no level below itself.
+#[test]
+fn leaf_levels_keep_their_area() {
+    use helio_clade_build::fidelity::{Proto, Vertex};
+    use helio_clade_build::leaf::levels;
+    for (sp, seed, src) in variants() {
+        for mesh in &src.meshes[1..] {
+            if !mesh.triangle_material.iter().all(|&m| m == LEAF) || mesh.triangles.len() < 4 {
+                continue;
+            }
+            let piece = Proto {
+                verts: mesh.vertices.iter().map(|v| Vertex { p: v.position, n: v.normal, uv: v.uv }).collect(),
+                tris: mesh.triangles.clone(),
+                tri_material: mesh.triangle_material.clone(),
+            };
+            let a0 = area(mesh, LEAF);
+            let chain = levels(&piece, true);
+            let mut best = 0.0f32;
+            for level in &chain {
+                let share = level.area / a0;
+                assert!(share <= 1.1, "{} seed {seed}: {} triangles cover {share} of the leaf", sp.name, level.proto.tris.len());
+                if (2..=4).contains(&level.proto.tris.len()) {
+                    best = best.max(share);
+                }
+            }
+            // At least 0.6: grown by at most 1.3 to give the area back.
+            assert!(best >= 0.6, "{} seed {seed}: levels {:?}", sp.name, chain.iter().map(|l| (l.proto.tris.len(), l.area / a0)).collect::<Vec<_>>());
+        }
+    }
+}
