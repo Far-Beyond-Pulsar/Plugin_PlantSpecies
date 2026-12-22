@@ -121,7 +121,9 @@ impl MeshBuilder {
         let base = self.mesh.vertices.len() as u32;
         for k in 0..=sides {
             let t = k as f32 / sides as f32;
-            let ang = t * std::f32::consts::TAU;
+            // The seam's repeat takes the first vertex's angle, so their positions are the same bits and
+            // the tube has no crack there.
+            let ang = (k % sides) as f32 / sides as f32 * std::f32::consts::TAU;
             let n = add(scale(x, ang.cos()), scale(z, ang.sin()));
             self.vertex(add(c, scale(n, r)), n, [t, v]);
         }
@@ -148,6 +150,58 @@ impl MeshBuilder {
         self.join(from, &end, material);
         end
     }
+    /// A flat cap over a ring (a fan of `sides - 2` triangles), facing along the unit `out`, which is
+    /// the tube's direction at its end (`end`) or against it at its start.
+    fn cap(&mut self, ring: &Ring, out: V3, end: bool, material: u32) {
+        let base = self.mesh.vertices.len() as u32;
+        for k in 0..ring.sides {
+            let p = self.mesh.vertices[(ring.base + k) as usize].position;
+            self.vertex(p, out, [k as f32 / ring.sides as f32, ring.v]);
+        }
+        for k in 1..ring.sides - 1 {
+            // A ring turns about the tube's direction, so the start cap winds the other way.
+            if end {
+                self.tri(base, base + k, base + k + 1, material);
+            } else {
+                self.tri(base, base + k + 1, base + k, material);
+            }
+        }
+    }
+
+    /// The cone from the ring `from` to the point `apex`: a branch's tip.
+    fn tip(&mut self, from: &Ring, apex: V3, material: u32) {
+        let d = norm(sub(apex, from.centre));
+        let v = from.v + len(sub(apex, from.centre)) / (std::f32::consts::TAU * from.radius).max(1e-4);
+        let a = self.vertex(apex, d, [0.5, v]);
+        for k in 0..from.sides {
+            self.tri(from.base + k, from.base + k + 1, a, material);
+        }
+    }
+
+    /// One tube through `points` (position and radius, at least two) as one surface with no open end:
+    /// capped at its start when `cap_start` (not where it stands on the ground), and ending in a point
+    /// when `pointed` (the last radius is then unused) or else in a cap. `side` is the first ring's
+    /// reference direction.
+    pub fn tube(&mut self, points: &[(V3, f32)], side: V3, sides: u32, cap_start: bool, pointed: bool, material: u32) {
+        let first = norm(sub(points[1].0, points[0].0));
+        let mut ring = self.ring(points[0].0, points[0].1, first, side, sides, 0.0);
+        if cap_start {
+            self.cap(&ring, scale(first, -1.0), false, material);
+        }
+        let last = points.len() - 1;
+        for (i, &(p, r)) in points.iter().enumerate().skip(1) {
+            if i == last && pointed {
+                self.tip(&ring, p, material);
+                return;
+            }
+            let d = norm(sub(p, ring.centre));
+            ring = self.extend(&ring, p, r, material);
+            if i == last {
+                self.cap(&ring, d, true, material);
+            }
+        }
+    }
+
     /// A flat leaf along +y from the origin: `outline(t)` is the half-width at `t` of the length,
     /// `segments` sections, folded about the midrib by `fold` radians (the edges rise toward +z).
     pub fn leaf(&mut self, length: f32, outline: &dyn Fn(f32) -> f32, segments: u32, fold: f32, material: u32) {

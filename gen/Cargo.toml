@@ -7,3 +7,7 @@ license = "MIT OR Apache-2.0"
 
 [dependencies]
 helio-clade-format = { path = "../../meshes/plant/format" }
+
+[dev-dependencies]
+# The cook, for the triangle count after it.
+helio-clade-build = { path = "../../meshes/plant/build" }

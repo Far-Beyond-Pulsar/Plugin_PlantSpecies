@@ -1,4 +1,5 @@
 use super::*;
+use helio_clade_build::cook::{cook_asset_with, CookOptions};
 
 /// The same preset and seed give the same bytes; another seed gives another plant.
 #[test]
@@ -59,5 +60,124 @@ fn write_presets() {
             std::fs::rename(&tmp, &path).unwrap();
             println!("SPECIES {} {v}: {m:?}; {} meshes, {} prototypes, {} bytes, {:.1} s", sp.name, src.meshes.len(), src.prototypes.len(), bytes.len(), t.elapsed().as_secs_f32());
         }
+    }
+}
+
+/// Every variant of every preset.
+fn variants() -> impl Iterator<Item = (Species, u64, PlantSource)> {
+    PRESETS.iter().flat_map(|f| {
+        let sp = f();
+        preset(sp.name).unwrap().seeds.into_iter().map(move |seed| (sp.clone(), seed, generate(&sp, seed)))
+    })
+}
+
+/// The bark (the skeleton and every twig's stem) is manifold: every edge joins two triangles that
+/// run along it in opposite directions, and the only open edges are the stems' bases on the ground.
+/// No triangle is degenerate, and each faces the way its vertex normals do (outward).
+#[test]
+fn bark_is_closed_manifold_and_faces_outward() {
+    for (sp, seed, src) in variants() {
+        for (m, mesh) in src.meshes.iter().enumerate() {
+            let name = format!("{} seed {seed} mesh {m}", sp.name);
+            // Vertices at one position are one (a uv seam or a cap repeats them).
+            let mut ids = std::collections::HashMap::new();
+            let weld: Vec<u32> = mesh.vertices.iter().map(|v| {
+                let next = ids.len() as u32;
+                *ids.entry(v.position.map(f32::to_bits)).or_insert(next)
+            }).collect();
+            // Edge -> (triangles on it, their directions summed, the higher end's height).
+            let mut edges: std::collections::HashMap<(u32, u32), (u32, i32, f32)> = std::collections::HashMap::new();
+            for (t, &material) in mesh.triangles.iter().zip(&mesh.triangle_material) {
+                if material != BARK {
+                    continue;
+                }
+                let v = t.map(|i| mesh.vertices[i as usize]);
+                let face = cross(sub(v[1].position, v[0].position), sub(v[2].position, v[0].position));
+                assert!(len(face) > 1e-12, "{name}: degenerate triangle {t:?}");
+                let normal = add(add(v[0].normal, v[1].normal), v[2].normal);
+                assert!(dot(face, normal) > 0.0, "{name}: triangle {t:?} faces inward");
+                for k in 0..3 {
+                    let (i, j) = (t[k] as usize, t[(k + 1) % 3] as usize);
+                    let (a, b) = (weld[i], weld[j]);
+                    let edge = edges.entry((a.min(b), a.max(b))).or_insert((0, 0, 0.0));
+                    edge.0 += 1;
+                    edge.1 += if a < b { 1 } else { -1 };
+                    edge.2 = mesh.vertices[i].position[1].abs().max(mesh.vertices[j].position[1].abs());
+                }
+            }
+            for (&edge, &(count, turn, height)) in &edges {
+                match count {
+                    // Only the skeleton stands on the ground.
+                    1 => assert!(m == 0 && height <= sp.trunk_radius, "{name}: open edge {edge:?} at height {height}"),
+                    2 => assert_eq!(turn, 0, "{name}: edge {edge:?} has both triangles wound one way"),
+                    _ => panic!("{name}: edge {edge:?} is in {count} triangles"),
+                }
+            }
+        }
+    }
+}
+
+/// No twig reaches below the ground, and the skeleton only by its buried stem bases.
+#[test]
+fn plants_stay_above_the_ground() {
+    for (sp, seed, src) in variants() {
+        for pl in &src.placements {
+            let floor = if pl.prototype == 0 { -sp.trunk_radius } else { -1e-5 };
+            for pc in &src.prototypes[pl.prototype as usize].pieces {
+                for v in &src.meshes[pc.mesh as usize].vertices {
+                    let y = apply(&pl.transform, apply(&pc.transform, v.position))[1];
+                    assert!(y >= floor, "{} seed {seed}: a vertex at height {y}", sp.name);
+                }
+            }
+        }
+    }
+}
+
+/// Each species' crown shape index (width at 25, 50 and 75% of the crown's height over its largest)
+/// is within its range in every variant. The targets are the mean of the three variants as generated:
+/// 10% either way, but 12% for heather's top, whose own variants differ by more than 10%.
+#[test]
+fn crown_shape_index_is_within_its_species_range() {
+    let targets: [(&str, [f32; 3], [f32; 3]); 5] = [
+        ("picea_abies", [0.851, 0.627, 0.364], [0.1, 0.1, 0.1]),
+        ("pinus_sylvestris", [0.549, 0.786, 0.959], [0.1, 0.1, 0.1]),
+        ("quercus_robur", [0.958, 0.989, 0.812], [0.1, 0.1, 0.1]),
+        ("betula_pendula", [0.945, 0.950, 0.760], [0.1, 0.1, 0.1]),
+        ("calluna_vulgaris", [0.939, 0.878, 0.681], [0.1, 0.1, 0.12]),
+    ];
+    for (sp, seed, src) in variants() {
+        let (_, target, within) = targets.iter().find(|t| t.0 == sp.name).unwrap();
+        let shape = measure(&src).shape_index;
+        for k in 0..3 {
+            assert!((shape[k] / target[k] - 1.0).abs() <= within[k], "{} seed {seed}: shape index {shape:?} against {target:?}", sp.name);
+        }
+    }
+}
+
+/// The cook keeps the plant's triangles at its finest level, the skeleton's among them; the total is
+/// within 5% of what the species drew before its skeleton was closed, and the cooked file is within
+/// the per-asset budget (encoding refuses a larger one).
+#[test]
+fn cooked_triangle_count_is_within_its_budget() {
+    // Variant A, drawn triangles.
+    let drawn: [(&str, u64); 5] = [
+        ("picea_abies", 13_035_276),
+        ("pinus_sylvestris", 2_800_774),
+        ("quercus_robur", 4_430_536),
+        ("betula_pendula", 3_516_008),
+        ("calluna_vulgaris", 1_584_290),
+    ];
+    // Without the picture acceptance and the tuning: neither changes the finest level.
+    let options = CookOptions { acceptance: None, tune_plant: false };
+    for (name, expected) in drawn {
+        let found = preset(name).unwrap();
+        let src = generate(&found.species, found.seeds[0]);
+        let cooked = cook_asset_with(&src, 0, &options);
+        assert_eq!(cooked.drawn_triangles(), src.drawn_triangles(), "{name}");
+        let skeleton: usize = cooked.prototypes[0].pieces.iter().map(|pc| cooked.meshes[pc.mesh as usize].levels[0].triangles.len()).sum();
+        assert_eq!(skeleton, src.meshes[0].triangles.len(), "{name}: skeleton");
+        let share = cooked.drawn_triangles() as f64 / expected as f64;
+        assert!((share - 1.0).abs() <= 0.05, "{name}: {} triangles against {expected}", cooked.drawn_triangles());
+        cooked.encode().unwrap();
     }
 }
