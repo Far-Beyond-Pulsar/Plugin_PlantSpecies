@@ -2,6 +2,7 @@
 
 use engine_class_derive::engine_class;
 use plant_species_gen::Species;
+use plant_species_gen::textures::{MAX_TEXTURE_PX, MIN_TEXTURE_PX, texture_side};
 
 /// What the panel changes about a preset. Lengths as they are read: the crown's base in percent of the height,
 /// the trunk's radius in centimetres.
@@ -18,6 +19,14 @@ pub struct SpeciesParams {
     pub trunk_radius_cm: f32,
     #[property]
     pub leaf_area_index: f32,
+    #[property]
+    pub leaf_texture_px: f32,
+    #[property]
+    pub bark_texture_px: f32,
+    #[property]
+    pub leaf_detail_percent: f32,
+    #[property]
+    pub bark_detail_percent: f32,
 }
 
 impl Default for SpeciesParams {
@@ -41,6 +50,8 @@ pub fn range(preset: &Species, field: &str) -> (f32, f32) {
         "crown_base_percent" => (0.0, 70.0),
         "trunk_radius_cm" => around(preset.trunk_radius * 100.0, 0.5, 2.0),
         "leaf_area_index" => around(preset.leaf_area_index, 0.25, 1.5),
+        "leaf_texture_px" | "bark_texture_px" => (MIN_TEXTURE_PX as f32, MAX_TEXTURE_PX as f32),
+        "leaf_detail_percent" | "bark_detail_percent" => (0.0, 200.0),
         _ => (f32::MIN, f32::MAX),
     }
 }
@@ -53,6 +64,10 @@ impl SpeciesParams {
             crown_base_percent: shown(species.crown_base * 100.0),
             trunk_radius_cm: shown(species.trunk_radius * 100.0),
             leaf_area_index: shown(species.leaf_area_index),
+            leaf_texture_px: species.texture.leaf_px as f32,
+            bark_texture_px: species.texture.bark_px as f32,
+            leaf_detail_percent: shown(species.texture.leaf_strength * 100.0),
+            bark_detail_percent: shown(species.texture.bark_strength * 100.0),
         }
     }
 
@@ -83,6 +98,26 @@ impl SpeciesParams {
         }
         if let Some(v) = changed(self.leaf_area_index, own.leaf_area_index, "leaf_area_index") {
             species.leaf_area_index = v;
+        }
+        if let Some(v) = changed(self.leaf_texture_px, own.leaf_texture_px, "leaf_texture_px") {
+            species.texture.leaf_px = texture_side(v as u32);
+        }
+        if let Some(v) = changed(self.bark_texture_px, own.bark_texture_px, "bark_texture_px") {
+            species.texture.bark_px = texture_side(v as u32);
+        }
+        if let Some(v) = changed(
+            self.leaf_detail_percent,
+            own.leaf_detail_percent,
+            "leaf_detail_percent",
+        ) {
+            species.texture.leaf_strength = v / 100.0;
+        }
+        if let Some(v) = changed(
+            self.bark_detail_percent,
+            own.bark_detail_percent,
+            "bark_detail_percent",
+        ) {
+            species.texture.bark_strength = v / 100.0;
         }
         species
     }
@@ -129,7 +164,11 @@ mod tests {
                 "crown_radius",
                 "crown_base_percent",
                 "trunk_radius_cm",
-                "leaf_area_index"
+                "leaf_area_index",
+                "leaf_texture_px",
+                "bark_texture_px",
+                "leaf_detail_percent",
+                "bark_detail_percent"
             ]
         );
         for name in names {

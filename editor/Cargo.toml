@@ -11,6 +11,8 @@ plant_species_gen = { workspace = true }
 # The mesh beside a saved plant, written as an import writes one.
 meshes_component = { workspace = true }
 helio-mesh-api = { workspace = true }
+# The materials of a saved plant, made by the import companion the materials plugin registers.
+asset_import = { workspace = true }
 helio-clade-format = { workspace = true }
 helio-clade-build = { workspace = true }
 image = { workspace = true }

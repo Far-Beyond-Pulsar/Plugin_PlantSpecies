@@ -1,8 +1,22 @@
 //! The species presets (`.agents/CLADE_PLAN.md` 6.4): the five species the same-map forest
 //! lacks. Heights are the reference variants'; the rest is each species' botany stated as
-//! parameters. Colours are linear and not yet calibrated against the reference stations (6.2).
+//! parameters. Colours are linear reflectances (albedo), the mean of the textures made from them.
+//!
+//! Sources:
+//! - birch leaf: reflectance 8.8 % and transmittance 6.9 % over 350 to 720 nm without the specular
+//!   part, *Betula pendula* sun leaves, "Leaf and Crown Optical Properties of Five Early-, Mid- and
+//!   Late-Successional Temperate Tree Species", Forests 10(10):925, 2019. The split into channels
+//!   about a green peak is ours.
+//! - oak leaf: the same study's *Quercus petraea* (the closest oak measured there): 6.0 % and 5.2 %.
+//! - needles and heather leaves: approximate (a few percent to about 10 %, highest in green), no
+//!   table was read for them.
+//! - birch, pine and spruce bark: inside the ranges of Juola, Hovi and Rautiainen, "Multiangular
+//!   spectra of tree bark for common boreal tree species in Europe", Silva Fennica 54(4), 2020
+//!   (their ranges cover 400 to 1000 nm, so they bound the values loosely).
+//! - oak and heather bark: approximate, no measurement was read.
+//! None of these is calibrated against the reference stations' albedo view (6.2).
 
-use crate::{Colonised, Envelope, Foliage, Growth, Species, Whorled};
+use crate::{BarkStyle, Colonised, Envelope, Foliage, Growth, Species, TextureSettings, Whorled};
 
 /// A preset by name and its variant seeds (A, B, C).
 pub struct Preset {
@@ -25,8 +39,11 @@ pub fn spruce() -> Species {
         foliage: Foliage::Needles { per_metre: 440.0, length: (0.015, 0.025), width: 0.0013, angle: 55.0, brush: 1.0 },
         leaf_area_index: 3.0,
         bark_color: [0.10, 0.06, 0.045],
-        leaf_color: [0.025, 0.045, 0.02],
+        leaf_color: [0.038, 0.062, 0.030],
         flower_color: [0.0; 3],
+        leaf_transmission: 0.5,
+        bark: BarkStyle::Flakes,
+        texture: TextureSettings { leaf_px: 128, bark_px: 1024, leaf_strength: 1.0, bark_strength: 1.0 },
         twig_prototypes: 8,
     }
 }
@@ -46,8 +63,11 @@ pub fn pine() -> Species {
         foliage: Foliage::Needles { per_metre: 880.0, length: (0.04, 0.07), width: 0.0015, angle: 38.0, brush: 0.55 },
         leaf_area_index: 2.2,
         bark_color: [0.28, 0.12, 0.06],
-        leaf_color: [0.035, 0.06, 0.04],
+        leaf_color: [0.050, 0.082, 0.055],
         flower_color: [0.0; 3],
+        leaf_transmission: 0.5,
+        bark: BarkStyle::Plates,
+        texture: TextureSettings { leaf_px: 128, bark_px: 1024, leaf_strength: 1.0, bark_strength: 1.0 },
         twig_prototypes: 6,
     }
 }
@@ -67,8 +87,11 @@ pub fn oak() -> Species {
         foliage: Foliage::Leaves { per_twig: (6, 9), length: (0.08, 0.13), width: 0.32, lobes: 4.5, rhombic: false, petiole: 0.01, tip_cluster: 0.8 },
         leaf_area_index: 4.0,
         bark_color: [0.11, 0.10, 0.09],
-        leaf_color: [0.04, 0.08, 0.02],
+        leaf_color: [0.045, 0.072, 0.028],
         flower_color: [0.0; 3],
+        leaf_transmission: 0.87,
+        bark: BarkStyle::Furrows,
+        texture: TextureSettings { leaf_px: 512, bark_px: 1024, leaf_strength: 1.0, bark_strength: 1.0 },
         twig_prototypes: 10,
     }
 }
@@ -88,8 +111,11 @@ pub fn birch() -> Species {
         foliage: Foliage::Leaves { per_twig: (8, 14), length: (0.035, 0.065), width: 0.3, lobes: 0.0, rhombic: true, petiole: 0.02, tip_cluster: 0.1 },
         leaf_area_index: 3.0,
         bark_color: [0.50, 0.50, 0.47],
-        leaf_color: [0.06, 0.11, 0.03],
+        leaf_color: [0.068, 0.104, 0.042],
         flower_color: [0.0; 3],
+        leaf_transmission: 0.79,
+        bark: BarkStyle::Birch,
+        texture: TextureSettings { leaf_px: 512, bark_px: 1024, leaf_strength: 1.0, bark_strength: 1.0 },
         twig_prototypes: 10,
     }
 }
@@ -111,6 +137,9 @@ pub fn heather() -> Species {
         bark_color: [0.05, 0.035, 0.025],
         leaf_color: [0.03, 0.05, 0.025],
         flower_color: [0.32, 0.10, 0.28],
+        leaf_transmission: 0.4,
+        bark: BarkStyle::Fibres,
+        texture: TextureSettings { leaf_px: 64, bark_px: 256, leaf_strength: 1.0, bark_strength: 1.0 },
         twig_prototypes: 8,
     }
 }

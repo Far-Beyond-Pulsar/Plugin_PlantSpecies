@@ -14,6 +14,7 @@ use rust_i18n::t;
 use ui_common::in_task::InTask as _;
 
 use crate::components::{SpeciesPanel, species_label};
+use crate::utils::materials;
 use crate::utils::mesh::MAX_MESH_TRIANGLES;
 use crate::utils::params::SpeciesParams;
 use crate::utils::preview;
@@ -231,6 +232,7 @@ pub fn save(panel: &mut SpeciesPanel, cx: &mut Context<SpeciesPanel>) {
     };
     let replace = matches!(&panel.status, Some(Status::Exists(at)) if *at == path);
     let wanted = key(panel);
+    let (species, seed) = wanted.species();
     let reuse = panel.generated.clone().filter(|g| g.key == wanted);
     panel.status = None;
     panel.saving = Some(cx.in_task(
@@ -246,6 +248,21 @@ pub fn save(panel: &mut SpeciesPanel, cx: &mut Context<SpeciesPanel>) {
             });
             ctx.set_phase("Writing the plant source and its mesh");
             save::write(&generated.source, &path, replace)
+                .and_then(|saved| {
+                    if let Saved::Written(path) = &saved {
+                        ctx.set_phase("Making the leaf and bark textures");
+                        let textures = plant_species_gen::generate_textures(&species, seed);
+                        materials::write_textures(&textures, path)?;
+                        materials::assign(
+                            &generated.source,
+                            &project,
+                            path,
+                            &save::mesh_path(path),
+                            species.leaf_transmission,
+                        )?;
+                    }
+                    Ok(saved)
+                })
                 .inspect_err(|why| tracing::error!("plant species: {}: {why}", path.display()))
         },
         |panel, saved, cx| {

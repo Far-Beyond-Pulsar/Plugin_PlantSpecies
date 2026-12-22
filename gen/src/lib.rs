@@ -23,10 +23,12 @@
 
 pub mod geom;
 pub mod species;
+pub mod textures;
 
 use geom::*;
 use helio_clade_format::source::{Affine, MaterialRole, Piece, Placement, PlantSource, Prototype, SourceMaterial, SourceMesh, IDENTITY};
 pub use species::{preset, Preset, PRESETS};
+pub use textures::{generate_textures, PlantTextures, Texture, TextureSettings};
 
 /// The crown's outline: radius share at a share `t` of the crown's height (0 its base, 1 the top).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -112,6 +114,21 @@ pub enum Foliage {
     Scales { per_metre: f32, length: f32, flower_share: f32 },
 }
 
+/// How a species' bark looks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BarkStyle {
+    /// Deep lengthwise furrows (oak).
+    Furrows,
+    /// Broad plates (pine).
+    Plates,
+    /// Small thin flakes (spruce).
+    Flakes,
+    /// White with dark lenticels (birch).
+    Birch,
+    /// Thin fibres (heather).
+    Fibres,
+}
+
 /// Everything a species is generated from.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Species {
@@ -134,6 +151,10 @@ pub struct Species {
     pub bark_color: [f32; 3],
     pub leaf_color: [f32; 3],
     pub flower_color: [f32; 3],
+    /// Light a leaf passes over what it reflects (transmittance over reflectance), 0 to 1.
+    pub leaf_transmission: f32,
+    pub bark: BarkStyle,
+    pub texture: TextureSettings,
     /// Twig prototypes generated.
     pub twig_prototypes: u32,
 }
@@ -475,7 +496,7 @@ fn rest_on_ground(at: V3, dir: V3, roll: f32, size: f32, points: &[V3], reach: f
 }
 
 /// The leaf outline (half-width over length at `t`).
-fn leaf_outline(lobes: f32, rhombic: bool) -> impl Fn(f32) -> f32 {
+pub(crate) fn leaf_outline(lobes: f32, rhombic: bool) -> impl Fn(f32) -> f32 {
     move |t: f32| {
         let base = if rhombic { (if t < 0.3 { t / 0.3 } else { (1.0 - t) / 0.7 }) * 0.42 } else { (std::f32::consts::PI * t).sin().powf(0.75) * 0.3 };
         let lobe = if lobes > 0.0 { 0.72 + 0.28 * (std::f32::consts::TAU * lobes * t).cos().abs() } else { 1.0 };
