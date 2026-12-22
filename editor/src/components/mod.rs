@@ -67,6 +67,10 @@ fn param_label(name: &str) -> String {
         "crown_base_percent" => t!("PlantSpecies.Param.CrownBase"),
         "trunk_radius_cm" => t!("PlantSpecies.Param.TrunkRadius"),
         "leaf_area_index" => t!("PlantSpecies.Param.LeafAreaIndex"),
+        "leaf_texture_px" => t!("PlantSpecies.Param.LeafTexture"),
+        "bark_texture_px" => t!("PlantSpecies.Param.BarkTexture"),
+        "leaf_detail_percent" => t!("PlantSpecies.Param.LeafDetail"),
+        "bark_detail_percent" => t!("PlantSpecies.Param.BarkDetail"),
         other => return other.to_string(),
     }
     .to_string()
