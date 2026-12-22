@@ -32,6 +32,9 @@ a bark and a leaf `.material` on the mesh's empty slots (an existing material or
   by the meshes' own asset write. Place it in a level. Saving again keeps the names, so placed plants update
   and keep their assigned materials.
 
+A species with a cook override of its own (silver birch: a thinner twig thinning width) also gets
+`<name>.plantedit`, unless one is already there.
+
 There is no glTF export and no `.plantgraph` sidecar: the `.plantsrc` already holds the hierarchy and instance
 list a sidecar would, and writing the mesh directly needs no import step and no second source format to keep in
 step. A plant over 20 million triangles is refused (about 1.8 GB of mesh).

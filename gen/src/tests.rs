@@ -12,6 +12,18 @@ fn generation_is_deterministic() {
     }
 }
 
+/// Birch alone asks for thinner twig thinning, at a width the edit layer accepts.
+#[test]
+fn only_birch_overrides_the_twig_width() {
+    for f in PRESETS {
+        let sp = f();
+        assert_eq!(sp.twig_px, (sp.name == "betula_pendula").then_some(0.75), "{}", sp.name);
+        if let Some(px) = sp.twig_px {
+            assert!(helio_clade_format::thinning::TWIG_PX.contains(&px));
+        }
+    }
+}
+
 /// Every variant draws no more than its species' bound at full detail.
 #[test]
 fn triangle_counts_are_under_their_bounds() {

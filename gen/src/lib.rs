@@ -158,6 +158,10 @@ pub struct Species {
     pub texture: TextureSettings,
     /// Twig prototypes generated.
     pub twig_prototypes: u32,
+    /// The width under which this plant's twigs are thinned, as a share of the project's setting
+    /// (one of `helio_clade_format::thinning::TWIG_PX`), saved in the plant's edit layer. `None`: the
+    /// cook's choice.
+    pub twig_px: Option<f32>,
 }
 
 /// What a generated plant measures (`.agents/CLADE_PLAN.md` 6.3).

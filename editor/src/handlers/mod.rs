@@ -250,6 +250,7 @@ pub fn save(panel: &mut SpeciesPanel, cx: &mut Context<SpeciesPanel>) {
             save::write(&generated.source, &path, replace)
                 .and_then(|saved| {
                     if let Saved::Written(path) = &saved {
+                        save::write_layer(path, species.twig_px)?;
                         ctx.set_phase("Making the leaf and bark textures");
                         let textures = plant_species_gen::generate_textures(&species, seed);
                         materials::write_textures(&textures, path)?;
