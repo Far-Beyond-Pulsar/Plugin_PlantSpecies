@@ -228,14 +228,23 @@ impl MeshBuilder {
         }
     }
 
-    /// A needle: one flat tapering blade (two triangles) along +y of `length` and `width`, in the
-    /// xy plane. A pine or spruce needle is a thin solid much flatter than long; as one blade it
+    /// A needle: one flat tapering blade along +y of `length` and `width`, in the xy plane: two
+    /// triangles, or with `pointed` one triangle of the same area (its base 1.3 widths). A pine or spruce needle is a thin solid much flatter than long; as one blade it
     /// covers the same from every side as its simplified and thinned forms do (crossed blades
     /// lost one blade when simplified, which changed what they cover by direction).
-    pub fn needle(&mut self, length: f32, width: f32, material: u32) {
+    pub fn needle(&mut self, length: f32, width: f32, pointed: bool, material: u32) {
         let h = width * 0.5;
         let n = [0.0, 0.0, 1.0];
         let b = self.mesh.vertices.len() as u32;
+        if pointed {
+            // The blade covers (1 + 0.3) / 2 x width x length: a triangle of that area has a base of 1.3 widths.
+            let h = h * 1.3;
+            self.vertex([-h, 0.0, 0.0], n, [0.0, 0.0]);
+            self.vertex([h, 0.0, 0.0], n, [1.0, 0.0]);
+            self.vertex([0.0, length, 0.0], n, [0.5, 1.0]);
+            self.tri(b, b + 1, b + 2, material);
+            return;
+        }
         self.vertex([-h, 0.0, 0.0], n, [0.0, 0.0]);
         self.vertex([h, 0.0, 0.0], n, [1.0, 0.0]);
         self.vertex([h * 0.3, length, 0.0], n, [1.0, 1.0]);
