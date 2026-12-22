@@ -11,3 +11,5 @@ helio-clade-format = { path = "../../meshes/plant/format" }
 [dev-dependencies]
 # The cook, for the triangle count after it.
 helio-clade-build = { path = "../../meshes/plant/build" }
+# The example that saves the textures as PNG files.
+image = { workspace = true }
