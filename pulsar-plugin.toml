@@ -1,0 +1,17 @@
+# The `pulsar.plant_species` plugin's descriptor. A project enables or disables
+# it in its Pulsar.toml (`[plugins]`); disabled, its tool is absent (see
+# crates/core/pulsar_plugins). Its root crate carries this file
+# (`pulsar_plugins::installed!`).
+id = "pulsar.plant_species"
+name = "Plant Species"
+description = "Generates Clade plant sources (.plantsrc) from species presets"
+enabled_by_default = true
+# The plant source format and the Clade cook's still rasteriser are the meshes'.
+requires = [
+  { id = "pulsar.meshes.api" },
+]
+
+# The plugin's root crate (the package in this directory): the one place it
+# registers everything it contributes. An editor tool: a game never links it.
+root = "plant_species_plugin"
+editor_only = true

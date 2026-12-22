@@ -1,0 +1,26 @@
+[package]
+name = "plant_species_plugin"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Plant species (`pulsar.plant_species`): the plugin's root crate, the one place it registers its editor tool"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# The plugin's descriptor and the editor tool registration.
+pulsar_plugins = { workspace = true }
+ui_shell = { workspace = true }
+ui = { workspace = true }
+plugin_editor_api = { workspace = true, features = ["editor"] }
+# The panel the tool opens.
+plant_species_editor = { workspace = true }
+
+[lints]
+workspace = true
+
+[features]
+# The plugin as a library of its own, loaded by the editor from plugins/editor:
+# cargo build -p plant_species_plugin --release --features dll
+dll = ["plugin_editor_api/editor", "plugin_editor_api/shared-dylibs"]
