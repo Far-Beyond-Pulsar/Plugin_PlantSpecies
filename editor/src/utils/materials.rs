@@ -85,6 +85,7 @@ pub fn surfaces(source: &PlantSource, plant: &Path, leaf_transmission: f32) -> V
                     },
                     ..SourceFactors::default()
                 }),
+                double_sided: false,
             })
         })
         .collect()

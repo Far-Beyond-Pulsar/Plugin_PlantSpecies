@@ -36,7 +36,7 @@ pub fn spruce() -> Species {
         tip_radius: 0.005,
         twig_length: (0.18, 0.3),
         twig_spacing: 0.035,
-        foliage: Foliage::Needles { per_metre: 440.0, length: (0.015, 0.025), width: 0.0013, angle: 55.0, brush: 1.0 },
+        foliage: Foliage::Needles { per_metre: 440.0, length: (0.015, 0.025), width: 0.0013, angle: 55.0, brush: 1.0, pointed: true },
         leaf_area_index: 3.0,
         bark_color: [0.10, 0.06, 0.045],
         leaf_color: [0.038, 0.062, 0.030],
@@ -45,6 +45,7 @@ pub fn spruce() -> Species {
         bark: BarkStyle::Flakes,
         texture: TextureSettings { leaf_px: 128, bark_px: 1024, leaf_strength: 1.0, bark_strength: 1.0 },
         twig_prototypes: 8,
+        twig_px: None,
     }
 }
 
@@ -60,7 +61,7 @@ pub fn pine() -> Species {
         tip_radius: 0.006,
         twig_length: (0.15, 0.25),
         twig_spacing: 0.04,
-        foliage: Foliage::Needles { per_metre: 880.0, length: (0.04, 0.07), width: 0.0015, angle: 38.0, brush: 0.55 },
+        foliage: Foliage::Needles { per_metre: 880.0, length: (0.04, 0.07), width: 0.0015, angle: 38.0, brush: 0.55, pointed: false },
         leaf_area_index: 2.2,
         bark_color: [0.28, 0.12, 0.06],
         leaf_color: [0.050, 0.082, 0.055],
@@ -69,6 +70,7 @@ pub fn pine() -> Species {
         bark: BarkStyle::Plates,
         texture: TextureSettings { leaf_px: 128, bark_px: 1024, leaf_strength: 1.0, bark_strength: 1.0 },
         twig_prototypes: 6,
+        twig_px: None,
     }
 }
 
@@ -93,6 +95,7 @@ pub fn oak() -> Species {
         bark: BarkStyle::Furrows,
         texture: TextureSettings { leaf_px: 512, bark_px: 1024, leaf_strength: 1.0, bark_strength: 1.0 },
         twig_prototypes: 10,
+        twig_px: None,
     }
 }
 
@@ -117,6 +120,9 @@ pub fn birch() -> Species {
         bark: BarkStyle::Birch,
         texture: TextureSettings { leaf_px: 512, bark_px: 1024, leaf_strength: 1.0, bark_strength: 1.0 },
         twig_prototypes: 10,
+        // Its white bark: widened twigs move it into more pixels, and at 25% of the hand-over distance four
+        // of 16 views miss the colour floor unless twigs are thinned at 0.75 (CLADE_PLAN, "Birch's twigs").
+        twig_px: Some(0.75),
     }
 }
 
@@ -141,6 +147,7 @@ pub fn heather() -> Species {
         bark: BarkStyle::Fibres,
         texture: TextureSettings { leaf_px: 64, bark_px: 256, leaf_strength: 1.0, bark_strength: 1.0 },
         twig_prototypes: 8,
+        twig_px: None,
     }
 }
 

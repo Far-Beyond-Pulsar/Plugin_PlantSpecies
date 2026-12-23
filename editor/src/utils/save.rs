@@ -9,6 +9,7 @@
 use std::path::{Path, PathBuf};
 
 use engine_fs::virtual_fs;
+use helio_clade_build::layer::{self, Layer, Overrides};
 use helio_clade_format::source::{EXTENSION, PlantSource};
 use meshes_component::mesh_cache;
 
@@ -89,6 +90,27 @@ pub fn write(source: &PlantSource, path: &Path, replace: bool) -> Result<Saved, 
     virtual_fs::write_file_atomically(path, &bytes).map_err(|e| e.to_string())?;
     mesh_cache::write_mesh_asset(upload, &beside)?;
     Ok(Saved::Written(path.to_path_buf()))
+}
+
+/// Writes the species' own cook overrides as the plant's edit layer, `<name>.plantedit` beside the
+/// source at `path`. A layer that is already there is the user's and is left as it is. Its size is
+/// bounded by the format (`layer::MAX_EDIT_BYTES`).
+pub fn write_layer(path: &Path, twig_px: Option<f32>) -> Result<(), String> {
+    let Some(twig_px) = twig_px else {
+        return Ok(());
+    };
+    let beside = path.with_extension(layer::EXTENSION);
+    if virtual_fs::exists(&beside).map_err(|e| e.to_string())? {
+        return Ok(());
+    }
+    let layer = Layer {
+        overrides: Overrides {
+            twig_px: Some(twig_px),
+            ..Overrides::NONE
+        },
+        ..Layer::default()
+    };
+    virtual_fs::write_file_atomically(&beside, &layer::encode(&layer)?).map_err(|e| e.to_string())
 }
 
 #[cfg(test)]
@@ -234,6 +256,23 @@ mod tests {
             other.drawn_triangles() * 3
         );
         assert_eq!(asset.material_slots[0].material_asset, "materials/bark.mat");
+    }
+
+    #[test]
+    fn a_species_override_is_saved_once_and_never_over_an_edit_layer() {
+        let project = tempfile::tempdir().unwrap();
+        let path = plant_path(project.path(), "", "birch").unwrap();
+        let beside = path.with_extension("plantedit");
+
+        write_layer(&path, None).unwrap();
+        assert!(!virtual_fs::exists(&beside).unwrap());
+
+        write_layer(&path, Some(0.75)).unwrap();
+        let read = || layer::decode(&virtual_fs::read_file(&beside).unwrap()).unwrap();
+        assert_eq!(read().overrides.twig_px, Some(0.75));
+
+        write_layer(&path, Some(0.5)).unwrap();
+        assert_eq!(read().overrides.twig_px, Some(0.75));
     }
 
     #[test]

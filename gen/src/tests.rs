@@ -4,10 +4,64 @@ use helio_clade_build::cook::{cook_asset_with, CookOptions};
 /// The same preset and seed give the same bytes; another seed gives another plant.
 #[test]
 fn generation_is_deterministic() {
-    let sp = species::heather();
-    let a = generate(&sp, 1).encode().unwrap();
-    assert_eq!(a, generate(&sp, 1).encode().unwrap());
-    assert_ne!(a, generate(&sp, 2).encode().unwrap());
+    for f in PRESETS {
+        let sp = f();
+        let a = generate(&sp, 1).encode().unwrap();
+        assert_eq!(a, generate(&sp, 1).encode().unwrap(), "{}", sp.name);
+        assert_ne!(a, generate(&sp, 2).encode().unwrap(), "{}", sp.name);
+    }
+}
+
+/// Birch alone asks for thinner twig thinning, at a width the edit layer accepts.
+#[test]
+fn only_birch_overrides_the_twig_width() {
+    for f in PRESETS {
+        let sp = f();
+        assert_eq!(sp.twig_px, (sp.name == "betula_pendula").then_some(0.75), "{}", sp.name);
+        if let Some(px) = sp.twig_px {
+            assert!(helio_clade_format::thinning::TWIG_PX.contains(&px));
+        }
+    }
+}
+
+/// Every variant draws no more than its species' bound at full detail.
+#[test]
+fn triangle_counts_are_under_their_bounds() {
+    let bounds: [(&str, u64); 5] = [
+        ("picea_abies", 8_500_000),
+        ("pinus_sylvestris", 3_300_000),
+        ("quercus_robur", 5_000_000),
+        ("betula_pendula", 4_000_000),
+        ("calluna_vulgaris", 2_000_000),
+    ];
+    for (sp, seed, src) in variants() {
+        let bound = bounds.iter().find(|b| b.0 == sp.name).unwrap().1;
+        assert!(src.drawn_triangles() <= bound, "{} seed {seed}: {} triangles over {bound}", sp.name, src.drawn_triangles());
+    }
+}
+
+/// Spruce's needle is one triangle covering what the two-triangle blade covers, still a needle to the
+/// cook (length at least six times its mean width); pine keeps the blade.
+#[test]
+fn a_pointed_needle_covers_what_the_blade_covers() {
+    let (length, width) = (0.02, 0.0013);
+    let needle = |pointed| {
+        let mut b = MeshBuilder::default();
+        b.needle(length, width, pointed, LEAF);
+        b.mesh
+    };
+    let (blade, spike) = (needle(false), needle(true));
+    assert_eq!((blade.triangles.len(), spike.triangles.len()), (2, 1));
+    assert!((area(&spike, LEAF) / area(&blade, LEAF) - 1.0).abs() < 1e-5);
+    assert!(length >= 6.0 * area(&spike, LEAF) / length);
+    for (sp, per_needle) in [(species::spruce(), 1), (species::pine(), 2)] {
+        let src = generate(&sp, 1);
+        for mesh in &src.meshes[1..] {
+            if mesh.triangle_material.iter().all(|&m| m == LEAF) {
+                assert_eq!(mesh.triangles.len(), per_needle, "{}", sp.name);
+            }
+        }
+    }
 }
 
 /// Every preset's variants meet the plan's species metrics (6.3): height and crown radius within
@@ -159,7 +213,7 @@ fn crown_shape_index_is_within_its_species_range() {
 /// the per-asset budget (encoding refuses a larger one).
 #[test]
 fn cooked_triangle_count_is_within_its_budget() {
-    // Variant A, drawn triangles.
+    // Variant A, drawn triangles; a one-triangle needle counted as the two-triangle blade it replaced.
     let drawn: [(&str, u64); 5] = [
         ("picea_abies", 13_035_276),
         ("pinus_sylvestris", 2_800_774),
@@ -176,8 +230,48 @@ fn cooked_triangle_count_is_within_its_budget() {
         assert_eq!(cooked.drawn_triangles(), src.drawn_triangles(), "{name}");
         let skeleton: usize = cooked.prototypes[0].pieces.iter().map(|pc| cooked.meshes[pc.mesh as usize].levels[0].triangles.len()).sum();
         assert_eq!(skeleton, src.meshes[0].triangles.len(), "{name}: skeleton");
-        let share = cooked.drawn_triangles() as f64 / expected as f64;
+        let pointed: u64 = src
+            .placements
+            .iter()
+            .flat_map(|pl| &src.prototypes[pl.prototype as usize].pieces)
+            .map(|pc| &src.meshes[pc.mesh as usize])
+            .filter(|m| m.triangles.len() == 1 && m.triangle_material[0] == LEAF)
+            .count() as u64;
+        let share = (cooked.drawn_triangles() + pointed) as f64 / expected as f64;
         assert!((share - 1.0).abs() <= 0.05, "{name}: {} triangles against {expected}", cooked.drawn_triangles());
         cooked.encode().unwrap();
+    }
+}
+
+/// Every foliage mesh of every preset has levels of four triangles or fewer that keep most of its
+/// area, so no level has to be grown far to stand for it, and no simplified level covers much more
+/// than the mesh. A needle of one or two triangles has no level below itself.
+#[test]
+fn leaf_levels_keep_their_area() {
+    use helio_clade_build::fidelity::{Proto, Vertex};
+    use helio_clade_build::leaf::levels;
+    for (sp, seed, src) in variants() {
+        for mesh in &src.meshes[1..] {
+            if !mesh.triangle_material.iter().all(|&m| m == LEAF) || mesh.triangles.len() < 4 {
+                continue;
+            }
+            let piece = Proto {
+                verts: mesh.vertices.iter().map(|v| Vertex { p: v.position, n: v.normal, uv: v.uv }).collect(),
+                tris: mesh.triangles.clone(),
+                tri_material: mesh.triangle_material.clone(),
+            };
+            let a0 = area(mesh, LEAF);
+            let chain = levels(&piece, true);
+            let mut best = 0.0f32;
+            for level in &chain {
+                let share = level.area / a0;
+                assert!(share <= 1.1, "{} seed {seed}: {} triangles cover {share} of the leaf", sp.name, level.proto.tris.len());
+                if (2..=4).contains(&level.proto.tris.len()) {
+                    best = best.max(share);
+                }
+            }
+            // At least 0.6: grown by at most 1.3 to give the area back.
+            assert!(best >= 0.6, "{} seed {seed}: levels {:?}", sp.name, chain.iter().map(|l| (l.proto.tris.len(), l.area / a0)).collect::<Vec<_>>());
+        }
     }
 }

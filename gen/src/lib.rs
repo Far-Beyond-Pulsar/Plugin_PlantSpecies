@@ -109,7 +109,8 @@ pub enum Foliage {
     /// triangular-rhombic blade; `tip_cluster` gathers leaves toward the tip.
     Leaves { per_twig: (u32, u32), length: (f32, f32), width: f32, lobes: f32, rhombic: bool, petiole: f32, tip_cluster: f32 },
     /// Needles all along the shoot (spruce) or as a brush on its last part (pine).
-    Needles { per_metre: f32, length: (f32, f32), width: f32, angle: f32, brush: f32 },
+    /// `pointed`: each needle is one triangle instead of a two-triangle blade of the same area.
+    Needles { per_metre: f32, length: (f32, f32), width: f32, angle: f32, brush: f32, pointed: bool },
     /// Scale leaves in four rows (heather), with flower racemes on a share of the shoots.
     Scales { per_metre: f32, length: f32, flower_share: f32 },
 }
@@ -157,6 +158,10 @@ pub struct Species {
     pub texture: TextureSettings,
     /// Twig prototypes generated.
     pub twig_prototypes: u32,
+    /// The width under which this plant's twigs are thinned, as a share of the project's setting
+    /// (one of `helio_clade_format::thinning::TWIG_PX`), saved in the plant's edit layer. `None`: the
+    /// cook's choice.
+    pub twig_px: Option<f32>,
 }
 
 /// What a generated plant measures (`.agents/CLADE_PLAN.md` 6.3).
@@ -522,10 +527,10 @@ fn twig_prototypes(sp: &Species, rng: &mut Rng, meshes: &mut Vec<SourceMesh>) ->
                 meshes.len() as u32 - 1
             })
             .collect(),
-        Foliage::Needles { length, width, .. } => (0..3)
+        Foliage::Needles { length, width, pointed, .. } => (0..3)
             .map(|i| {
                 let mut b = MeshBuilder::default();
-                b.needle(length.0 + (length.1 - length.0) * i as f32 / 2.0, width, LEAF);
+                b.needle(length.0 + (length.1 - length.0) * i as f32 / 2.0, width, pointed, LEAF);
                 meshes.push(b.mesh);
                 meshes.len() as u32 - 1
             })
