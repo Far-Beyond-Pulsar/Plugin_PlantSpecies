@@ -623,11 +623,11 @@ pub fn generate(sp: &Species, seed: u64) -> PlantSource {
     let scale = (sp.crown_radius / grown_crown_radius(sp, &first.1)).clamp(0.6, 1.6);
     let (segs, attach) = grow(scale, &mut rng);
     let mut materials = vec![
-        SourceMaterial { name: format!("{}_bark", sp.name), role: MaterialRole::Solid, albedo: String::new(), base_color: sp.bark_color, alpha_cutoff: None, two_sided: false },
-        SourceMaterial { name: format!("{}_leaf", sp.name), role: MaterialRole::Foliage, albedo: String::new(), base_color: sp.leaf_color, alpha_cutoff: None, two_sided: true },
+        SourceMaterial { name: format!("{}_bark", sp.name), role: MaterialRole::Solid, albedo: String::new(), base_color: sp.bark_color, alpha_cutoff: None, two_sided: false, opacity: None },
+        SourceMaterial { name: format!("{}_leaf", sp.name), role: MaterialRole::Foliage, albedo: String::new(), base_color: sp.leaf_color, alpha_cutoff: None, two_sided: true, opacity: None },
     ];
     if matches!(sp.foliage, Foliage::Scales { .. }) {
-        materials.push(SourceMaterial { name: format!("{}_flower", sp.name), role: MaterialRole::Foliage, albedo: String::new(), base_color: sp.flower_color, alpha_cutoff: None, two_sided: true });
+        materials.push(SourceMaterial { name: format!("{}_flower", sp.name), role: MaterialRole::Foliage, albedo: String::new(), base_color: sp.flower_color, alpha_cutoff: None, two_sided: true, opacity: None });
     }
     let mut meshes = vec![skeleton(&segs)];
     let twigs = twig_prototypes(sp, &mut rng, &mut meshes);
