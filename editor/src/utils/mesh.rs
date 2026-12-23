@@ -198,7 +198,7 @@ mod tests {
                 albedo: String::new(),
                 base_color: [0.0, 1.0, 0.0],
                 alpha_cutoff: None,
-                two_sided: true,
+                two_sided: true, opacity: None,
             }],
             meshes: vec![SourceMesh {
                 vertices: vec![vertex(0.0, 0.0), vertex(1.0, 0.0), vertex(0.0, 1.0)],
