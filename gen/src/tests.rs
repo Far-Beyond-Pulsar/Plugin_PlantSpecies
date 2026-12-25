@@ -17,7 +17,12 @@ fn generation_is_deterministic() {
 fn only_birch_overrides_the_twig_width() {
     for f in PRESETS {
         let sp = f();
-        assert_eq!(sp.twig_px, (sp.name == "betula_pendula").then_some(0.5), "{}", sp.name);
+        assert_eq!(
+            sp.twig_px,
+            (sp.name == "betula_pendula").then_some(0.5),
+            "{}",
+            sp.name
+        );
         if let Some(px) = sp.twig_px {
             assert!(helio_clade_format::thinning::TWIG_PX.contains(&px));
         }
@@ -36,7 +41,12 @@ fn triangle_counts_are_under_their_bounds() {
     ];
     for (sp, seed, src) in variants() {
         let bound = bounds.iter().find(|b| b.0 == sp.name).unwrap().1;
-        assert!(src.drawn_triangles() <= bound, "{} seed {seed}: {} triangles over {bound}", sp.name, src.drawn_triangles());
+        assert!(
+            src.drawn_triangles() <= bound,
+            "{} seed {seed}: {} triangles over {bound}",
+            sp.name,
+            src.drawn_triangles()
+        );
     }
 }
 
@@ -76,16 +86,40 @@ fn presets_meet_their_metrics() {
             src.validate().unwrap();
             let m = measure(&src);
             let rel = |a: f32, b: f32| (a / b - 1.0).abs();
-            assert!(rel(m.height, sp.height) <= 0.10, "{} height {} against {}", sp.name, m.height, sp.height);
-            assert!(rel(m.crown_radius, sp.crown_radius) <= 0.10, "{} crown radius {} against {}", sp.name, m.crown_radius, sp.crown_radius);
-            assert!(rel(m.leaf_area_index, sp.leaf_area_index) <= 0.15, "{} leaf area index {} against {}", sp.name, m.leaf_area_index, sp.leaf_area_index);
+            assert!(
+                rel(m.height, sp.height) <= 0.10,
+                "{} height {} against {}",
+                sp.name,
+                m.height,
+                sp.height
+            );
+            assert!(
+                rel(m.crown_radius, sp.crown_radius) <= 0.10,
+                "{} crown radius {} against {}",
+                sp.name,
+                m.crown_radius,
+                sp.crown_radius
+            );
+            assert!(
+                rel(m.leaf_area_index, sp.leaf_area_index) <= 0.15,
+                "{} leaf area index {} against {}",
+                sp.name,
+                m.leaf_area_index,
+                sp.leaf_area_index
+            );
         }
     }
 }
 
 #[test]
 fn envelopes_are_bounded_shares() {
-    for e in [Envelope::Cone, Envelope::Umbrella, Envelope::Dome, Envelope::Ovoid, Envelope::Mound] {
+    for e in [
+        Envelope::Cone,
+        Envelope::Umbrella,
+        Envelope::Dome,
+        Envelope::Ovoid,
+        Envelope::Mound,
+    ] {
         for k in 0..=20 {
             let r = e.radius_share(k as f32 / 20.0);
             assert!((0.0..=1.0).contains(&r), "{e:?} {r}");
@@ -98,7 +132,8 @@ fn envelopes_are_bounded_shares() {
 #[test]
 #[ignore = "writes plants to PLANT_SPECIES_OUT"]
 fn write_presets() {
-    let out = std::path::PathBuf::from(std::env::var("PLANT_SPECIES_OUT").expect("PLANT_SPECIES_OUT"));
+    let out =
+        std::path::PathBuf::from(std::env::var("PLANT_SPECIES_OUT").expect("PLANT_SPECIES_OUT"));
     std::fs::create_dir_all(&out).unwrap();
     for f in PRESETS {
         let sp = f();
@@ -108,11 +143,22 @@ fn write_presets() {
             let src = generate(&sp, seed);
             let m = measure(&src);
             let bytes = src.encode().unwrap();
-            let path = out.join(format!("{}_{v}.{}", sp.name, helio_clade_format::source::EXTENSION));
+            let path = out.join(format!(
+                "{}_{v}.{}",
+                sp.name,
+                helio_clade_format::source::EXTENSION
+            ));
             let tmp = path.with_extension("plantsrc.tmp");
             std::fs::write(&tmp, &bytes).unwrap();
             std::fs::rename(&tmp, &path).unwrap();
-            println!("SPECIES {} {v}: {m:?}; {} meshes, {} prototypes, {} bytes, {:.1} s", sp.name, src.meshes.len(), src.prototypes.len(), bytes.len(), t.elapsed().as_secs_f32());
+            println!(
+                "SPECIES {} {v}: {m:?}; {} meshes, {} prototypes, {} bytes, {:.1} s",
+                sp.name,
+                src.meshes.len(),
+                src.prototypes.len(),
+                bytes.len(),
+                t.elapsed().as_secs_f32()
+            );
         }
     }
 }
@@ -121,7 +167,11 @@ fn write_presets() {
 fn variants() -> impl Iterator<Item = (Species, u64, PlantSource)> {
     PRESETS.iter().flat_map(|f| {
         let sp = f();
-        preset(sp.name).unwrap().seeds.into_iter().map(move |seed| (sp.clone(), seed, generate(&sp, seed)))
+        preset(sp.name)
+            .unwrap()
+            .seeds
+            .into_iter()
+            .map(move |seed| (sp.clone(), seed, generate(&sp, seed)))
     })
 }
 
@@ -135,35 +185,54 @@ fn bark_is_closed_manifold_and_faces_outward() {
             let name = format!("{} seed {seed} mesh {m}", sp.name);
             // Vertices at one position are one (a uv seam or a cap repeats them).
             let mut ids = std::collections::HashMap::new();
-            let weld: Vec<u32> = mesh.vertices.iter().map(|v| {
-                let next = ids.len() as u32;
-                *ids.entry(v.position.map(f32::to_bits)).or_insert(next)
-            }).collect();
+            let weld: Vec<u32> = mesh
+                .vertices
+                .iter()
+                .map(|v| {
+                    let next = ids.len() as u32;
+                    *ids.entry(v.position.map(f32::to_bits)).or_insert(next)
+                })
+                .collect();
             // Edge -> (triangles on it, their directions summed, the higher end's height).
-            let mut edges: std::collections::HashMap<(u32, u32), (u32, i32, f32)> = std::collections::HashMap::new();
+            let mut edges: std::collections::HashMap<(u32, u32), (u32, i32, f32)> =
+                std::collections::HashMap::new();
             for (t, &material) in mesh.triangles.iter().zip(&mesh.triangle_material) {
                 if material != BARK {
                     continue;
                 }
                 let v = t.map(|i| mesh.vertices[i as usize]);
-                let face = cross(sub(v[1].position, v[0].position), sub(v[2].position, v[0].position));
+                let face = cross(
+                    sub(v[1].position, v[0].position),
+                    sub(v[2].position, v[0].position),
+                );
                 assert!(len(face) > 1e-12, "{name}: degenerate triangle {t:?}");
                 let normal = add(add(v[0].normal, v[1].normal), v[2].normal);
-                assert!(dot(face, normal) > 0.0, "{name}: triangle {t:?} faces inward");
+                assert!(
+                    dot(face, normal) > 0.0,
+                    "{name}: triangle {t:?} faces inward"
+                );
                 for k in 0..3 {
                     let (i, j) = (t[k] as usize, t[(k + 1) % 3] as usize);
                     let (a, b) = (weld[i], weld[j]);
                     let edge = edges.entry((a.min(b), a.max(b))).or_insert((0, 0, 0.0));
                     edge.0 += 1;
                     edge.1 += if a < b { 1 } else { -1 };
-                    edge.2 = mesh.vertices[i].position[1].abs().max(mesh.vertices[j].position[1].abs());
+                    edge.2 = mesh.vertices[i].position[1]
+                        .abs()
+                        .max(mesh.vertices[j].position[1].abs());
                 }
             }
             for (&edge, &(count, turn, height)) in &edges {
                 match count {
                     // Only the skeleton stands on the ground.
-                    1 => assert!(m == 0 && height <= sp.trunk_radius, "{name}: open edge {edge:?} at height {height}"),
-                    2 => assert_eq!(turn, 0, "{name}: edge {edge:?} has both triangles wound one way"),
+                    1 => assert!(
+                        m == 0 && height <= sp.trunk_radius,
+                        "{name}: open edge {edge:?} at height {height}"
+                    ),
+                    2 => assert_eq!(
+                        turn, 0,
+                        "{name}: edge {edge:?} has both triangles wound one way"
+                    ),
                     _ => panic!("{name}: edge {edge:?} is in {count} triangles"),
                 }
             }
@@ -176,11 +245,19 @@ fn bark_is_closed_manifold_and_faces_outward() {
 fn plants_stay_above_the_ground() {
     for (sp, seed, src) in variants() {
         for pl in &src.placements {
-            let floor = if pl.prototype == 0 { -sp.trunk_radius } else { -1e-5 };
+            let floor = if pl.prototype == 0 {
+                -sp.trunk_radius
+            } else {
+                -1e-5
+            };
             for pc in &src.prototypes[pl.prototype as usize].pieces {
                 for v in &src.meshes[pc.mesh as usize].vertices {
                     let y = apply(&pl.transform, apply(&pc.transform, v.position))[1];
-                    assert!(y >= floor, "{} seed {seed}: a vertex at height {y}", sp.name);
+                    assert!(
+                        y >= floor,
+                        "{} seed {seed}: a vertex at height {y}",
+                        sp.name
+                    );
                 }
             }
         }
@@ -203,7 +280,11 @@ fn crown_shape_index_is_within_its_species_range() {
         let (_, target, within) = targets.iter().find(|t| t.0 == sp.name).unwrap();
         let shape = measure(&src).shape_index;
         for k in 0..3 {
-            assert!((shape[k] / target[k] - 1.0).abs() <= within[k], "{} seed {seed}: shape index {shape:?} against {target:?}", sp.name);
+            assert!(
+                (shape[k] / target[k] - 1.0).abs() <= within[k],
+                "{} seed {seed}: shape index {shape:?} against {target:?}",
+                sp.name
+            );
         }
     }
 }
@@ -222,13 +303,20 @@ fn cooked_triangle_count_is_within_its_budget() {
         ("calluna_vulgaris", 1_584_290),
     ];
     // Without the picture acceptance and the tuning: neither changes the finest level.
-    let options = CookOptions { acceptance: None, tune_plant: false };
+    let options = CookOptions {
+        acceptance: None,
+        tune_plant: false,
+    };
     for (name, expected) in drawn {
         let found = preset(name).unwrap();
         let src = generate(&found.species, found.seeds[0]);
         let cooked = cook_asset_with(&src, 0, &options);
         assert_eq!(cooked.drawn_triangles(), src.drawn_triangles(), "{name}");
-        let skeleton: usize = cooked.prototypes[0].pieces.iter().map(|pc| cooked.meshes[pc.mesh as usize].levels[0].triangles.len()).sum();
+        let skeleton: usize = cooked.prototypes[0]
+            .pieces
+            .iter()
+            .map(|pc| cooked.meshes[pc.mesh as usize].levels[0].triangles.len())
+            .sum();
         assert_eq!(skeleton, src.meshes[0].triangles.len(), "{name}: skeleton");
         let pointed: u64 = src
             .placements
@@ -238,7 +326,11 @@ fn cooked_triangle_count_is_within_its_budget() {
             .filter(|m| m.triangles.len() == 1 && m.triangle_material[0] == LEAF)
             .count() as u64;
         let share = (cooked.drawn_triangles() + pointed) as f64 / expected as f64;
-        assert!((share - 1.0).abs() <= 0.05, "{name}: {} triangles against {expected}", cooked.drawn_triangles());
+        assert!(
+            (share - 1.0).abs() <= 0.05,
+            "{name}: {} triangles against {expected}",
+            cooked.drawn_triangles()
+        );
         cooked.encode().unwrap();
     }
 }
@@ -256,7 +348,15 @@ fn leaf_levels_keep_their_area() {
                 continue;
             }
             let piece = Proto {
-                verts: mesh.vertices.iter().map(|v| Vertex { p: v.position, n: v.normal, uv: v.uv }).collect(),
+                verts: mesh
+                    .vertices
+                    .iter()
+                    .map(|v| Vertex {
+                        p: v.position,
+                        n: v.normal,
+                        uv: v.uv,
+                    })
+                    .collect(),
                 tris: mesh.triangles.clone(),
                 tri_material: mesh.triangle_material.clone(),
             };
@@ -265,13 +365,26 @@ fn leaf_levels_keep_their_area() {
             let mut best = 0.0f32;
             for level in &chain {
                 let share = level.area / a0;
-                assert!(share <= 1.1, "{} seed {seed}: {} triangles cover {share} of the leaf", sp.name, level.proto.tris.len());
+                assert!(
+                    share <= 1.1,
+                    "{} seed {seed}: {} triangles cover {share} of the leaf",
+                    sp.name,
+                    level.proto.tris.len()
+                );
                 if (2..=4).contains(&level.proto.tris.len()) {
                     best = best.max(share);
                 }
             }
             // At least 0.6: grown by at most 1.3 to give the area back.
-            assert!(best >= 0.6, "{} seed {seed}: levels {:?}", sp.name, chain.iter().map(|l| (l.proto.tris.len(), l.area / a0)).collect::<Vec<_>>());
+            assert!(
+                best >= 0.6,
+                "{} seed {seed}: levels {:?}",
+                sp.name,
+                chain
+                    .iter()
+                    .map(|l| (l.proto.tris.len(), l.area / a0))
+                    .collect::<Vec<_>>()
+            );
         }
     }
 }
