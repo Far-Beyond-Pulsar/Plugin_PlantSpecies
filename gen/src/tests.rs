@@ -17,7 +17,7 @@ fn generation_is_deterministic() {
 fn only_birch_overrides_the_twig_width() {
     for f in PRESETS {
         let sp = f();
-        assert_eq!(sp.twig_px, (sp.name == "betula_pendula").then_some(0.75), "{}", sp.name);
+        assert_eq!(sp.twig_px, (sp.name == "betula_pendula").then_some(0.5), "{}", sp.name);
         if let Some(px) = sp.twig_px {
             assert!(helio_clade_format::thinning::TWIG_PX.contains(&px));
         }

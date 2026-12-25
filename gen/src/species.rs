@@ -120,9 +120,9 @@ pub fn birch() -> Species {
         bark: BarkStyle::Birch,
         texture: TextureSettings { leaf_px: 512, bark_px: 1024, leaf_strength: 1.0, bark_strength: 1.0 },
         twig_prototypes: 10,
-        // Its white bark: widened twigs move it into more pixels, and at 25% of the hand-over distance four
-        // of 16 views miss the colour floor unless twigs are thinned at 0.75 (CLADE_PLAN, "Birch's twigs").
-        twig_px: Some(0.75),
+        // Its white bark: widened twigs move it into more pixels. At 25% of the hand-over distance views miss
+        // the colour floor unless twigs are thinned at 0.5 (6 of 16 pass at 0.75, 16 of 16 at 0.5).
+        twig_px: Some(0.5),
     }
 }
 
