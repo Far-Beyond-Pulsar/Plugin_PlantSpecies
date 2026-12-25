@@ -217,7 +217,7 @@ fn cooked_triangle_count_is_within_its_budget() {
     let drawn: [(&str, u64); 5] = [
         ("picea_abies", 13_035_276),
         ("pinus_sylvestris", 2_800_774),
-        ("quercus_robur", 4_430_536),
+        ("quercus_robur", 4_100_080),
         ("betula_pendula", 3_516_008),
         ("calluna_vulgaris", 1_584_290),
     ];

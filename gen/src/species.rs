@@ -83,7 +83,8 @@ pub fn oak() -> Species {
         envelope: Envelope::Dome,
         growth: Growth::Colonised(Colonised { attractors: 2600, step: 0.35, influence: 8.0, kill: 2.0, gravity: 0.05, phototropism: 0.05, stems: 1 }),
         trunk_radius: 0.38,
-        tip_radius: 0.006,
+        // 8 mm: at 6 mm three of 16 hand-over views miss the Clade gate's colour floor (13 of 16), at 8 mm all pass.
+        tip_radius: 0.008,
         twig_length: (0.2, 0.35),
         twig_spacing: 0.05,
         foliage: Foliage::Leaves { per_twig: (6, 9), length: (0.08, 0.13), width: 0.32, lobes: 4.5, rhombic: false, petiole: 0.01, tip_cluster: 0.8 },
