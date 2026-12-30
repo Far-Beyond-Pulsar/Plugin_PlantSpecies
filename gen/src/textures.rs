@@ -24,7 +24,9 @@ pub const MAX_TEXTURE_PX: u32 = 2048;
 
 /// The side used for a requested size: a power of two within the limits.
 pub fn texture_side(requested: u32) -> u32 {
-    requested.clamp(MIN_TEXTURE_PX, MAX_TEXTURE_PX).next_power_of_two()
+    requested
+        .clamp(MIN_TEXTURE_PX, MAX_TEXTURE_PX)
+        .next_power_of_two()
 }
 
 /// A species' texture settings.
@@ -104,7 +106,12 @@ pub fn leaf_transmission_color(sp: &Species) -> [f32; 3] {
 /// The half-width of a species' leaf over its length at `v` along it (the mesh's own shape).
 pub fn leaf_half_width(sp: &Species, v: f32) -> f32 {
     match sp.foliage {
-        Foliage::Leaves { width, lobes, rhombic, .. } => leaf_outline(lobes, rhombic)(v) * width / 0.3,
+        Foliage::Leaves {
+            width,
+            lobes,
+            rhombic,
+            ..
+        } => leaf_outline(lobes, rhombic)(v) * width / 0.3,
         Foliage::Needles { length, width, .. } => {
             let mean = 0.5 * (length.0 + length.1);
             0.5 * width / mean.max(1e-6) * (1.0 - 0.7 * v)
@@ -121,7 +128,8 @@ pub fn leaf_row_weight(sp: &Species, j: u32, height: u32) -> f32 {
 // ----- noise (periodic, integer hashed) -----
 
 fn hash(x: i32, y: i32, seed: u64) -> u32 {
-    let mut z = seed ^ ((x as u32 as u64) << 32 | y as u32 as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+    let mut z =
+        seed ^ ((x as u32 as u64) << 32 | y as u32 as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15);
     z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
     z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
     ((z ^ (z >> 31)) >> 32) as u32
@@ -140,7 +148,13 @@ fn smooth(a: f32, b: f32, x: f32) -> f32 {
 fn value(x: f32, y: f32, px: i32, py: i32, seed: u64) -> f32 {
     let (x0, y0) = (x.floor(), y.floor());
     let (fx, fy) = (smooth(0.0, 1.0, x - x0), smooth(0.0, 1.0, y - y0));
-    let at = |dx: i32, dy: i32| unit((x0 as i32 + dx).rem_euclid(px), (y0 as i32 + dy).rem_euclid(py), seed);
+    let at = |dx: i32, dy: i32| {
+        unit(
+            (x0 as i32 + dx).rem_euclid(px),
+            (y0 as i32 + dy).rem_euclid(py),
+            seed,
+        )
+    };
     let top = at(0, 0) + (at(1, 0) - at(0, 0)) * fx;
     let low = at(0, 1) + (at(1, 1) - at(0, 1)) * fx;
     (top + (low - top) * fy) * 2.0 - 1.0
@@ -152,7 +166,14 @@ fn fbm(u: f32, v: f32, nx: i32, ny: i32, seed: u64) -> f32 {
     let mut amp = 0.57;
     for o in 0..3 {
         let k = 1 << o;
-        sum += amp * value(u * (nx * k) as f32, v * (ny * k) as f32, nx * k, ny * k, seed ^ o as u64);
+        sum += amp
+            * value(
+                u * (nx * k) as f32,
+                v * (ny * k) as f32,
+                nx * k,
+                ny * k,
+                seed ^ o as u64,
+            );
         amp *= 0.5;
     }
     sum
@@ -167,7 +188,10 @@ fn cells(x: f32, y: f32, px: i32, py: i32, seed: u64) -> (f32, f32, u32) {
         for dx in -1..=1 {
             let (i, j) = (cx + dx, cy + dy);
             let (wi, wj) = (i.rem_euclid(px), j.rem_euclid(py));
-            let p = [i as f32 + unit(wi, wj, seed), j as f32 + unit(wi, wj, seed ^ 0x51)];
+            let p = [
+                i as f32 + unit(wi, wj, seed),
+                j as f32 + unit(wi, wj, seed ^ 0x51),
+            ];
             let d = ((p[0] - x).powi(2) + (p[1] - y).powi(2)).sqrt();
             if d < f1 {
                 (f2, f1, id) = (f1, d, hash(wi, wj, seed ^ 0xC3));
@@ -184,7 +208,11 @@ fn cells(x: f32, y: f32, px: i32, py: i32, seed: u64) -> (f32, f32, u32) {
 /// Linear to sRGB byte.
 pub fn encode_srgb(c: f32) -> u8 {
     let c = c.clamp(0.0, 1.0);
-    let s = if c <= 0.003_130_8 { c * 12.92 } else { 1.055 * c.powf(1.0 / 2.4) - 0.055 };
+    let s = if c <= 0.003_130_8 {
+        c * 12.92
+    } else {
+        1.055 * c.powf(1.0 / 2.4) - 0.055
+    };
     (s * 255.0 + 0.5) as u8
 }
 
@@ -203,7 +231,13 @@ fn byte(v: f32) -> u8 {
 }
 
 /// `target` times each texel's `detail`, scaled so that the weighted mean is exactly `target`.
-fn calibrated(w: u32, h: u32, detail: &[[f32; 3]], target: [f32; 3], weight: &dyn Fn(u32) -> f32) -> Texture {
+fn calibrated(
+    w: u32,
+    h: u32,
+    detail: &[[f32; 3]],
+    target: [f32; 3],
+    weight: &dyn Fn(u32) -> f32,
+) -> Texture {
     let mut sum = [0f64; 3];
     let mut total = 0f64;
     for (j, row) in detail.chunks_exact(w as usize).enumerate() {
@@ -223,26 +257,57 @@ fn calibrated(w: u32, h: u32, detail: &[[f32; 3]], target: [f32; 3], weight: &dy
         }
         rgba.push(255);
     }
-    Texture { width: w, height: h, rgba }
+    Texture {
+        width: w,
+        height: h,
+        rgba,
+    }
 }
 
 fn grey(w: u32, h: u32, values: impl Iterator<Item = f32>) -> Texture {
-    let rgba = values.flat_map(|v| { let b = byte(v); [b, b, b, 255] }).collect();
-    Texture { width: w, height: h, rgba }
+    let rgba = values
+        .flat_map(|v| {
+            let b = byte(v);
+            [b, b, b, 255]
+        })
+        .collect();
+    Texture {
+        width: w,
+        height: h,
+        rgba,
+    }
 }
 
 fn encode_normal(du: f32, dv: f32) -> [u8; 4] {
     // Green is up the image (decreasing v), so a height rising with v leans it up.
     let n = [-du, dv, 1.0f32];
     let l = (n[0] * n[0] + n[1] * n[1] + 1.0).sqrt();
-    [byte(0.5 + 0.5 * n[0] / l), byte(0.5 + 0.5 * n[1] / l), byte(0.5 + 0.5 / l), 255]
+    [
+        byte(0.5 + 0.5 * n[0] / l),
+        byte(0.5 + 0.5 * n[1] / l),
+        byte(0.5 + 0.5 / l),
+        255,
+    ]
 }
 
 /// The normal map of a height field: `step_u(j)` and `step_v` are the distances between texels in
 /// the height's units; `wrap` for tiles.
-fn normals(w: u32, h: u32, height: &[f32], step_u: &dyn Fn(u32) -> f32, step_v: f32, wrap: bool) -> Texture {
+fn normals(
+    w: u32,
+    h: u32,
+    height: &[f32],
+    step_u: &dyn Fn(u32) -> f32,
+    step_v: f32,
+    wrap: bool,
+) -> Texture {
     let index = |i: i64, j: i64| {
-        let fold = |x: i64, n: i64| if wrap { x.rem_euclid(n) } else { x.clamp(0, n - 1) };
+        let fold = |x: i64, n: i64| {
+            if wrap {
+                x.rem_euclid(n)
+            } else {
+                x.clamp(0, n - 1)
+            }
+        };
         (fold(j, i64::from(h)) * i64::from(w) + fold(i, i64::from(w))) as usize
     };
     let mut rgba = Vec::with_capacity((w * h * 4) as usize);
@@ -254,7 +319,11 @@ fn normals(w: u32, h: u32, height: &[f32], step_u: &dyn Fn(u32) -> f32, step_v: 
             rgba.extend_from_slice(&encode_normal(du, dv));
         }
     }
-    Texture { width: w, height: h, rgba }
+    Texture {
+        width: w,
+        height: h,
+        rgba,
+    }
 }
 
 // ----- leaves -----
@@ -286,7 +355,11 @@ fn leaf_texel(sp: &Species, u: f32, v: f32, seed: u64) -> LeafTexel {
             let d = (s - k * spacing).abs() * 0.74;
             let width = 0.0065 * (1.0 - 0.7 * edge) + 0.0008;
             let start = k * spacing;
-            let secondary = if (0.03..0.93).contains(&start) { (1.0 - smooth(width * 0.4, width, d)) * (1.0 - smooth(0.85, 1.0, edge)) } else { 0.0 };
+            let secondary = if (0.03..0.93).contains(&start) {
+                (1.0 - smooth(width * 0.4, width, d)) * (1.0 - smooth(0.85, 1.0, edge))
+            } else {
+                0.0
+            };
             // Fine netted veins.
             let (f1, f2, _) = cells(x * 34.0, v * 34.0, 4096, 4096, seed ^ 3);
             let net = (1.0 - smooth(0.0, 0.16, f2 - f1)) * 0.35;
@@ -303,11 +376,25 @@ fn leaf_texel(sp: &Species, u: f32, v: f32, seed: u64) -> LeafTexel {
     // Slight damage: a few small spots, and here and there a browned margin or tip.
     let spot_scale = if broad { 6.0 } else { 3.0 };
     let (f1, _, id) = cells(u * spot_scale, v * spot_scale * 2.0, 64, 64, seed ^ 4);
-    let spot = if id.is_multiple_of(9) { 1.0 - smooth(0.06, 0.2, f1 + 0.05 * grain) } else { 0.0 };
+    let spot = if id.is_multiple_of(9) {
+        1.0 - smooth(0.06, 0.2, f1 + 0.05 * grain)
+    } else {
+        0.0
+    };
     let tip = smooth(0.95, 1.0, v + 0.03 * mottle);
     let damage = spot.max(tip * 0.7);
-    let margin = if broad { smooth(0.78, 1.0, edge + 0.12 * fbm(u, v, 9, 13, seed ^ 5)) } else { 0.0 };
-    LeafTexel { vein, damage, margin, mottle, grain }
+    let margin = if broad {
+        smooth(0.78, 1.0, edge + 0.12 * fbm(u, v, 9, 13, seed ^ 5))
+    } else {
+        0.0
+    };
+    LeafTexel {
+        vein,
+        damage,
+        margin,
+        mottle,
+        grain,
+    }
 }
 
 fn tint(base: [f32; 3], toward: [f32; 3], t: f32) -> [f32; 3] {
@@ -318,7 +405,14 @@ fn leaf_maps(sp: &Species, side: u32, strength: f32, seed: u64) -> (Surface, Sur
     let (w, h) = (side, side);
     let texels: Vec<LeafTexel> = (0..h)
         .flat_map(|j| (0..w).map(move |i| (i, j)))
-        .map(|(i, j)| leaf_texel(sp, (i as f32 + 0.5) / w as f32, (j as f32 + 0.5) / h as f32, seed))
+        .map(|(i, j)| {
+            leaf_texel(
+                sp,
+                (i as f32 + 0.5) / w as f32,
+                (j as f32 + 0.5) / h as f32,
+                seed,
+            )
+        })
         .collect();
     let s = strength.clamp(0.0, 2.0);
     let weight = |j: u32| leaf_row_weight(sp, j, h);
@@ -326,7 +420,11 @@ fn leaf_maps(sp: &Species, side: u32, strength: f32, seed: u64) -> (Surface, Sur
         let lum = 1.0 + s * (0.10 * t.mottle + 0.04 * t.grain);
         let mut c = [lum.max(0.1); 3];
         // Veins are paler and yellower, more so from below.
-        c = tint(c, [1.5, 1.35, 1.1], t.vein * s * if back { 1.0 } else { 0.7 });
+        c = tint(
+            c,
+            [1.5, 1.35, 1.1],
+            t.vein * s * if back { 1.0 } else { 0.7 },
+        );
         c = tint(c, [1.6, 1.1, 0.55], t.margin * s * 0.5);
         tint(c, [1.9, 0.75, 0.45], t.damage * s * 0.8)
     };
@@ -335,19 +433,37 @@ fn leaf_maps(sp: &Species, side: u32, strength: f32, seed: u64) -> (Surface, Sur
         calibrated(w, h, &detail, target, &weight)
     };
     let relief = 0.0035 * s;
-    let step_u = |j: u32| 2.0 * leaf_half_width(sp, (j as f32 + 0.5) / h as f32).max(0.02) / w as f32;
+    let step_u =
+        |j: u32| 2.0 * leaf_half_width(sp, (j as f32 + 0.5) / h as f32).max(0.02) / w as f32;
     let normal = |back: bool| {
         // Veins sink into the top and stand out below.
         let sign = if back { 1.0 } else { -1.0 };
-        let height: Vec<f32> = texels.iter().map(|t| relief * (sign * t.vein + 0.15 * t.grain)).collect();
+        let height: Vec<f32> = texels
+            .iter()
+            .map(|t| relief * (sign * t.vein + 0.15 * t.grain))
+            .collect();
         normals(w, h, &height, &step_u, 1.0 / h as f32, false)
     };
     let roughness = |back: bool| {
         let base = if back { 0.75 } else { 0.5 };
-        grey(w, h, texels.iter().map(|t| (base + s * (0.08 * t.vein + 0.05 * t.grain + 0.2 * t.damage)).clamp(0.3, 1.0)))
+        grey(
+            w,
+            h,
+            texels.iter().map(|t| {
+                (base + s * (0.08 * t.vein + 0.05 * t.grain + 0.2 * t.damage)).clamp(0.3, 1.0)
+            }),
+        )
     };
-    let front = Surface { albedo: albedo(false, sp.leaf_color), normal: normal(false), roughness: roughness(false) };
-    let back = Surface { albedo: albedo(true, leaf_back_color(sp)), normal: normal(true), roughness: roughness(true) };
+    let front = Surface {
+        albedo: albedo(false, sp.leaf_color),
+        normal: normal(false),
+        roughness: roughness(false),
+    };
+    let back = Surface {
+        albedo: albedo(true, leaf_back_color(sp)),
+        normal: normal(true),
+        roughness: roughness(true),
+    };
     let through: Vec<[f32; 3]> = texels
         .iter()
         .map(|t| {
@@ -373,7 +489,8 @@ fn bark_texel(style: BarkStyle, u: f32, v: f32, s: f32, seed: u64) -> ([f32; 3],
             let (f1, f2, id) = cells(u * 11.0 + 0.7 * warp, v * 3.0 + 0.4 * grain, 11, 3, seed);
             let ridge = smooth(0.0, 0.35, f2 - f1);
             let tone = ((id >> 8) & 0xff) as f32 / 255.0 - 0.5;
-            let c = lum(1.0 + s * (0.55 * (ridge - 0.7) + 0.2 * tone + 0.15 * grain + 0.1 * blotch));
+            let c =
+                lum(1.0 + s * (0.55 * (ridge - 0.7) + 0.2 * tone + 0.15 * grain + 0.1 * blotch));
             let height = s * (0.03 * ridge + 0.004 * grain - 0.004 * f1);
             (c, height, 0.88 + 0.08 * (1.0 - ridge) * s)
         }
@@ -415,13 +532,21 @@ fn bark_texel(style: BarkStyle, u: f32, v: f32, s: f32, seed: u64) -> ([f32; 3],
                 }
             }
             let (f1, _, id) = cells(u * 4.0 + 0.5 * warp, v * 3.0 + 0.5 * grain, 4, 3, seed ^ 19);
-            let patch = if id.is_multiple_of(5) { 1.0 - smooth(0.18, 0.36, f1 + 0.1 * grain) } else { 0.0 };
+            let patch = if id.is_multiple_of(5) {
+                1.0 - smooth(0.18, 0.36, f1 + 0.1 * grain)
+            } else {
+                0.0
+            };
             let m = 1.0 + s * (0.06 * blotch + 0.05 * grain + 0.07 * peel);
             let mut c = lum(m);
             c = tint(c, [0.22, 0.20, 0.19], (lenticel * s).min(1.0));
             c = tint(c, [0.12, 0.11, 0.11], (patch * s).min(1.0));
             let height = s * (0.003 * peel - 0.006 * lenticel + 0.014 * patch * (1.0 + grain));
-            (c, height, (0.6 + s * (0.25 * lenticel + 0.3 * patch)).min(1.0))
+            (
+                c,
+                height,
+                (0.6 + s * (0.25 * lenticel + 0.3 * patch)).min(1.0),
+            )
         }
         // Thin fibrous bark of a woody shrub stem.
         BarkStyle::Fibres => {
@@ -455,9 +580,15 @@ fn bark_maps(sp: &Species, side: u32, strength: f32, seed: u64) -> Surface {
 pub fn generate_textures(sp: &Species, seed: u64) -> PlantTextures {
     let seed = seed ^ crate::fnv(sp.name) ^ 0x7E87;
     let t = sp.texture;
-    let (leaf_front, leaf_back, leaf_transmission) = leaf_maps(sp, texture_side(t.leaf_px), t.leaf_strength, seed ^ 0x1EAF);
+    let (leaf_front, leaf_back, leaf_transmission) =
+        leaf_maps(sp, texture_side(t.leaf_px), t.leaf_strength, seed ^ 0x1EAF);
     let bark = bark_maps(sp, texture_side(t.bark_px), t.bark_strength, seed ^ 0xBA2C);
-    PlantTextures { leaf_front, leaf_back, leaf_transmission, bark }
+    PlantTextures {
+        leaf_front,
+        leaf_back,
+        leaf_transmission,
+        bark,
+    }
 }
 
 #[cfg(test)]

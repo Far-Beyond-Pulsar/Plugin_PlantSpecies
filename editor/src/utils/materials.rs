@@ -102,13 +102,18 @@ pub fn assign(
     leaf_transmission: f32,
 ) -> Result<(), String> {
     let surfaces = surfaces(source, plant, leaf_transmission);
+    let mut missing = Vec::new();
     let (_, assignments) = asset_import::companion::run_companions(
         &[COMPANION.to_string()],
         project,
         plant,
         mesh,
         &surfaces,
+        &mut missing,
     );
+    for what in missing {
+        tracing::warn!("plant species: a material was not made: {what}");
+    }
     if assignments.is_empty() {
         return Ok(());
     }

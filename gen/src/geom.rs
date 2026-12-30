@@ -17,7 +17,11 @@ pub fn dot(a: V3, b: V3) -> f32 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
 pub fn cross(a: V3, b: V3) -> V3 {
-    [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
 }
 pub fn len(a: V3) -> f32 {
     dot(a, a).sqrt()
@@ -36,14 +40,21 @@ pub fn lerp(a: V3, b: V3, t: f32) -> V3 {
 
 /// A unit vector perpendicular to `d`, stable for nearly equal `d`.
 pub fn perpendicular(d: V3) -> V3 {
-    let r = if d[0].abs() < 0.9 { [1.0, 0.0, 0.0] } else { [0.0, 0.0, 1.0] };
+    let r = if d[0].abs() < 0.9 {
+        [1.0, 0.0, 0.0]
+    } else {
+        [0.0, 0.0, 1.0]
+    };
     norm(cross(d, r))
 }
 
 /// `v` rotated about the unit `axis` by `angle` radians (Rodrigues).
 pub fn rotate(v: V3, axis: V3, angle: f32) -> V3 {
     let (s, c) = angle.sin_cos();
-    add(add(scale(v, c), scale(cross(axis, v), s)), scale(axis, dot(axis, v) * (1.0 - c)))
+    add(
+        add(scale(v, c), scale(cross(axis, v), s)),
+        scale(axis, dot(axis, v) * (1.0 - c)),
+    )
 }
 
 /// A frame whose local +y is `dir`, rolled by `roll` about it, scaled by `s`, at `origin`.
@@ -51,7 +62,11 @@ pub fn frame(origin: V3, dir: V3, roll: f32, s: f32) -> Affine {
     let y = norm(dir);
     let x = rotate(perpendicular(y), y, roll);
     let z = cross(x, y);
-    [[x[0] * s, y[0] * s, z[0] * s, origin[0]], [x[1] * s, y[1] * s, z[1] * s, origin[1]], [x[2] * s, y[2] * s, z[2] * s, origin[2]]]
+    [
+        [x[0] * s, y[0] * s, z[0] * s, origin[0]],
+        [x[1] * s, y[1] * s, z[1] * s, origin[1]],
+        [x[2] * s, y[2] * s, z[2] * s, origin[2]],
+    ]
 }
 
 /// SplitMix64: the same seed gives the same plant on every machine.
@@ -102,7 +117,11 @@ pub struct MeshBuilder {
 
 impl MeshBuilder {
     pub fn vertex(&mut self, p: V3, n: V3, uv: [f32; 2]) -> u32 {
-        self.mesh.vertices.push(SourceVertex { position: p, normal: n, uv });
+        self.mesh.vertices.push(SourceVertex {
+            position: p,
+            normal: n,
+            uv,
+        });
         self.mesh.vertices.len() as u32 - 1
     }
     pub fn tri(&mut self, a: u32, b: u32, c: u32, material: u32) {
@@ -127,7 +146,14 @@ impl MeshBuilder {
             let n = add(scale(x, ang.cos()), scale(z, ang.sin()));
             self.vertex(add(c, scale(n, r)), n, [t, v]);
         }
-        Ring { base, centre: c, radius: r, sides, x, v }
+        Ring {
+            base,
+            centre: c,
+            radius: r,
+            sides,
+            x,
+            v,
+        }
     }
 
     /// The side of a tube between two rings of the same side count (no caps).
@@ -171,7 +197,8 @@ impl MeshBuilder {
     /// The cone from the ring `from` to the point `apex`: a branch's tip.
     fn tip(&mut self, from: &Ring, apex: V3, material: u32) {
         let d = norm(sub(apex, from.centre));
-        let v = from.v + len(sub(apex, from.centre)) / (std::f32::consts::TAU * from.radius).max(1e-4);
+        let v =
+            from.v + len(sub(apex, from.centre)) / (std::f32::consts::TAU * from.radius).max(1e-4);
         let a = self.vertex(apex, d, [0.5, v]);
         for k in 0..from.sides {
             self.tri(from.base + k, from.base + k + 1, a, material);
@@ -182,7 +209,15 @@ impl MeshBuilder {
     /// capped at its start when `cap_start` (not where it stands on the ground), and ending in a point
     /// when `pointed` (the last radius is then unused) or else in a cap. `side` is the first ring's
     /// reference direction.
-    pub fn tube(&mut self, points: &[(V3, f32)], side: V3, sides: u32, cap_start: bool, pointed: bool, material: u32) {
+    pub fn tube(
+        &mut self,
+        points: &[(V3, f32)],
+        side: V3,
+        sides: u32,
+        cap_start: bool,
+        pointed: bool,
+        material: u32,
+    ) {
         let first = norm(sub(points[1].0, points[0].0));
         let mut ring = self.ring(points[0].0, points[0].1, first, side, sides, 0.0);
         if cap_start {
@@ -204,7 +239,14 @@ impl MeshBuilder {
 
     /// A flat leaf along +y from the origin: `outline(t)` is the half-width at `t` of the length,
     /// `segments` sections, folded about the midrib by `fold` radians (the edges rise toward +z).
-    pub fn leaf(&mut self, length: f32, outline: &dyn Fn(f32) -> f32, segments: u32, fold: f32, material: u32) {
+    pub fn leaf(
+        &mut self,
+        length: f32,
+        outline: &dyn Fn(f32) -> f32,
+        segments: u32,
+        fold: f32,
+        material: u32,
+    ) {
         let base = self.mesh.vertices.len() as u32;
         let (fs, fc) = fold.sin_cos();
         for s in 0..=segments {
@@ -214,7 +256,11 @@ impl MeshBuilder {
             // Left edge, midrib, right edge.
             for (side, u) in [(-1.0f32, 0.0f32), (0.0, 0.5), (1.0, 1.0)] {
                 let p = [side * w * fc, y, w * fs * side.abs()];
-                let n = if side == 0.0 { [0.0, 0.0, 1.0] } else { norm([-side * fs, 0.0, fc]) };
+                let n = if side == 0.0 {
+                    [0.0, 0.0, 1.0]
+                } else {
+                    norm([-side * fs, 0.0, fc])
+                };
                 self.vertex(p, n, [u, t]);
             }
         }
@@ -255,8 +301,24 @@ impl MeshBuilder {
 
     /// A small closed blob (an octahedron) of radius `r` at `c`: a flower bud or bell.
     pub fn blob(&mut self, c: V3, r: f32, material: u32) {
-        let dirs: [V3; 6] = [[1.0, 0.0, 0.0], [-1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, -1.0, 0.0], [0.0, 0.0, 1.0], [0.0, 0.0, -1.0]];
-        let faces = [[0, 2, 4], [4, 2, 1], [1, 2, 5], [5, 2, 0], [4, 3, 0], [1, 3, 4], [5, 3, 1], [0, 3, 5]];
+        let dirs: [V3; 6] = [
+            [1.0, 0.0, 0.0],
+            [-1.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [0.0, -1.0, 0.0],
+            [0.0, 0.0, 1.0],
+            [0.0, 0.0, -1.0],
+        ];
+        let faces = [
+            [0, 2, 4],
+            [4, 2, 1],
+            [1, 2, 5],
+            [5, 2, 0],
+            [4, 3, 0],
+            [1, 3, 4],
+            [5, 3, 1],
+            [0, 3, 5],
+        ];
         for f in faces {
             let n = norm(add(add(dirs[f[0]], dirs[f[1]]), dirs[f[2]]));
             let b = self.mesh.vertices.len() as u32;
@@ -288,5 +350,7 @@ pub fn apply(m: &Affine, p: V3) -> V3 {
 
 /// The largest column length of `m` (its largest scale).
 pub fn max_scale(m: &Affine) -> f32 {
-    (0..3).map(|c| (m[0][c] * m[0][c] + m[1][c] * m[1][c] + m[2][c] * m[2][c]).sqrt()).fold(0.0, f32::max)
+    (0..3)
+        .map(|c| (m[0][c] * m[0][c] + m[1][c] * m[1][c] + m[2][c] * m[2][c]).sqrt())
+        .fold(0.0, f32::max)
 }

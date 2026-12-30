@@ -6,7 +6,10 @@ use plant_species_gen::{generate_textures, preset, PRESETS};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut args = std::env::args().skip(1);
-    let out = std::path::PathBuf::from(args.next().ok_or("usage: plant_textures <folder> [species]")?);
+    let out = std::path::PathBuf::from(
+        args.next()
+            .ok_or("usage: plant_textures <folder> [species]")?,
+    );
     let only = args.next();
     for f in PRESETS {
         let species = f();
@@ -17,7 +20,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let folder = out.join(species.name);
         std::fs::create_dir_all(&folder)?;
         for (name, texture) in generate_textures(&species, seed).files() {
-            let image = image::RgbaImage::from_raw(texture.width, texture.height, texture.rgba.clone()).ok_or("bad image")?;
+            let image =
+                image::RgbaImage::from_raw(texture.width, texture.height, texture.rgba.clone())
+                    .ok_or("bad image")?;
             image.save(folder.join(name))?;
         }
         println!("{}", folder.display());
