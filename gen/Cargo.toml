@@ -6,10 +6,13 @@ description = "Plant species generator (editor only): deterministic CPU growth o
 license = "MPL-2.0"
 
 [dependencies]
-helio-clade-format = { path = "../../meshes/plant/format" }
+helio-clade-format = { workspace = true }
 
 [dev-dependencies]
 # The cook, for the triangle count after it.
-helio-clade-build = { path = "../../meshes/plant/build" }
+helio-clade-build = { workspace = true }
 # The example that saves the textures as PNG files.
 image = { workspace = true }
+
+[lints]
+workspace = true
