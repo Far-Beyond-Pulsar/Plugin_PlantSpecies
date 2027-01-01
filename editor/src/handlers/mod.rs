@@ -96,7 +96,7 @@ pub fn refresh(panel: &mut SpeciesPanel, cx: &mut Context<SpeciesPanel>) {
     let reuse = panel.generated.clone().filter(|g| g.key == request.key);
     let species = species_label(PRESETS[request.key.species]().name);
     let wanted = request.clone();
-    panel.working = Some(cx.in_task(
+    panel.working = Some(cx.try_in_task(
         TaskDescription::new(
             t!("PlantSpecies.Task.Generate", species = species).to_string(),
             TASKS,
@@ -111,8 +111,14 @@ pub fn refresh(panel: &mut SpeciesPanel, cx: &mut Context<SpeciesPanel>) {
             let still = preview::still(&generated.source, wanted.side);
             (generated, still)
         },
-        move |panel, (generated, still), cx| {
+        move |panel, result, cx| {
             panel.working = None;
+            let Ok((generated, still)) = result else {
+                // Not tried again until the choice changes.
+                panel.shown = Some(request);
+                refresh(panel, cx);
+                return cx.notify();
+            };
             panel.generated = Some(generated);
             // The UI uploads the bytes as they are, red first.
             let image = still
