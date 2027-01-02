@@ -2,6 +2,9 @@
 name = "plant_species_plugin"
 version = "0.1.0"
 edition = "2021"
+authors = ["Far Beyond Pulsar"]
+license = "MPL-2.0"
+repository = "https://github.com/Far-Beyond-Pulsar/Plugin_PlantSpecies"
 publish = false
 description = "Plant species (`pulsar.plant_species`): the plugin's root crate, the one place it registers its editor tool"
 
