@@ -5,6 +5,10 @@ edition = "2024"
 publish = false
 description = "Plant species (pulsar.plant_species): the species panel. Pick a preset, change its main parameters, see it, save it as a plant source. Registered by the plugin's root"
 
+[package.metadata.cargo-shear]
+# Named only by what the macros expand to.
+ignored = ["pulsar_world_registry"]
+
 [dependencies]
 # The generator, the source file it writes, and the rasteriser behind the Clade editor's still pictures.
 plant_species_gen = { workspace = true }
