@@ -1,3 +1,5 @@
+#![cfg_attr(test, expect(clippy::disallowed_methods))]
+
 use super::*;
 use helio_clade_build::cook::{cook_asset_with, CookOptions};
 
