@@ -2,6 +2,8 @@
 //! `cargo run -p plant_species_gen --example plant_textures -- <folder> [species]`
 //! (variant A's seed; `<folder>/<species>/<map>.png`).
 
+#![expect(clippy::disallowed_methods)]
+
 use plant_species_gen::{generate_textures, preset, PRESETS};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
